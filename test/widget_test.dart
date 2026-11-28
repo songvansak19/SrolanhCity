@@ -24,6 +24,7 @@ import 'package:srolanhcity/ui/core/widgets/voice_waveform.dart';
 import 'package:srolanhcity/ui/features/alerts/alert_detail_page.dart';
 import 'package:srolanhcity/ui/features/alerts/alerts_page.dart';
 import 'package:srolanhcity/ui/features/help/help_center_page.dart';
+import 'package:srolanhcity/ui/features/home/home_page.dart';
 import 'package:srolanhcity/ui/features/map/map_page.dart';
 import 'package:srolanhcity/ui/features/news/area_news_page.dart';
 import 'package:srolanhcity/ui/features/profile/edit_profile_page.dart';
@@ -69,6 +70,7 @@ void main() {
   testWidgets(
     'MainShell renders 5-slot center FAB on phone and NavigationRail on wide screens',
     (tester) async {
+      final handle = tester.ensureSemantics();
       final repo = ReportRepository();
 
       tester.view.physicalSize = const Size(390, 844);
@@ -76,14 +78,83 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(_wrapWithScope(repo, const MainShell()));
-      expect(find.byKey(const Key('center-report-fab')), findsOneWidget);
+      final centerFab = find.byKey(const Key('center-report-fab'));
+      expect(centerFab, findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
+      expect(
+        find.descendant(
+          of: centerFab,
+          matching: find.byIcon(Icons.camera_alt_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: centerFab,
+          matching: find.byIcon(Icons.add_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: centerFab, matching: find.text('រាយការណ៍')),
+        findsOneWidget,
+      );
+
+      repo.updateSettings(const AppSettings(englishFirst: true));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: centerFab, matching: find.text('Report')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(HomePage),
+          matching: find.text('Blocked Drain'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(HomePage),
+          matching: find.text('Illegal Waste'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(HomePage),
+          matching: find.text('Pothole'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(HomePage),
+          matching: find.text('Streetlight'),
+        ),
+        findsNothing,
+      );
+
+      final fabSize = tester.getSize(centerFab);
+      expect(fabSize.width, greaterThanOrEqualTo(48));
+      expect(fabSize.height, greaterThanOrEqualTo(48));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
 
       tester.view.physicalSize = const Size(900, 720);
       await tester.pumpWidget(_wrapWithScope(repo, const MainShell()));
       await tester.pumpAndSettle();
       expect(find.byType(NavigationRail), findsOneWidget);
-      expect(find.byKey(const Key('center-report-fab')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.byIcon(Icons.camera_alt_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(centerFab, findsNothing);
+      handle.dispose();
     },
   );
 

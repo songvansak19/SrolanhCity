@@ -58,11 +58,7 @@ class _MainShellState extends State<MainShell> {
     final unreadCount = repo.unreadAlertCount;
 
     final pages = [
-      HomePage(
-        onReport: () => _openReport(),
-        onSelectCategory: (cat) => _openReport(initialCategory: cat),
-        onOpenMap: () => _selectTab(1),
-      ),
+      HomePage(onReport: () => _openReport(), onOpenMap: () => _selectTab(1)),
       if (_visitedTabs.contains(1))
         MapPage(onBack: () => _selectTab(0))
       else
@@ -145,7 +141,7 @@ class _MainShellState extends State<MainShell> {
                         foregroundColor: Colors.white,
                         tooltip: tr.primary('រាយការណ៍ថ្មី', 'New Report'),
                         onPressed: () => _openReport(),
-                        child: const Icon(Icons.add),
+                        child: const Icon(Icons.camera_alt_rounded),
                       ),
                     ),
                     destinations: [
@@ -188,7 +184,7 @@ class _MainShellState extends State<MainShell> {
           );
         }
 
-        // Mobile 5-slot bottom bar with floating center Mekong Teal '+' FAB
+        // Mobile 5-slot bottom bar with center Mekong Teal camera Report CTA
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: statusBarStyle,
           child: Scaffold(
@@ -252,32 +248,55 @@ class _SrolanhBottomBar extends StatelessWidget {
                 onTap: () => onSelectTab(1),
               ),
               Expanded(
-                child: Center(
-                  heightFactor: 1.0,
-                  child: Tooltip(
-                    message: tr.primary('រាយការណ៍បញ្ហា', 'Report issue'),
-                    excludeFromSemantics: true,
-                    child: Semantics(
-                      button: true,
-                      excludeSemantics: true,
-                      label: tr.primary('រាយការណ៍បញ្ហា', 'Report issue'),
-                      child: PressableScale(
-                        child: InkWell(
-                          key: const Key('center-report-fab'),
-                          onTap: onTapReport,
-                          customBorder: const CircleBorder(),
-                          child: Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              color: AppColors.teal,
-                              shape: BoxShape.circle,
-                              boxShadow: AppColors.fabShadow,
+                child: Tooltip(
+                  message: tr.primary('រាយការណ៍បញ្ហា', 'Report issue'),
+                  excludeFromSemantics: true,
+                  child: Semantics(
+                    button: true,
+                    excludeSemantics: true,
+                    label: tr.primary('រាយការណ៍បញ្ហា', 'Report issue'),
+                    child: PressableScale(
+                      child: InkWell(
+                        key: const Key('center-report-fab'),
+                        onTap: onTapReport,
+                        borderRadius: BorderRadius.circular(14),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 68),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 6,
                             ),
-                            child: const Icon(
-                              Icons.add_rounded,
-                              color: Colors.white,
-                              size: 30,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.teal,
+                                    shape: BoxShape.circle,
+                                    boxShadow: AppColors.fabShadow,
+                                  ),
+                                  child: const Icon(
+                                    Icons.camera_alt_rounded,
+                                    color: Colors.white,
+                                    size: 21,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  tr.primary('រាយការណ៍', 'Report'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.teal,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

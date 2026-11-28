@@ -21,15 +21,9 @@ import '../tracking/tracking_page.dart';
 enum _HomeFeedSection { myReports, areaNews }
 
 class HomePage extends StatefulWidget {
-  const HomePage({
-    super.key,
-    required this.onReport,
-    required this.onSelectCategory,
-    required this.onOpenMap,
-  });
+  const HomePage({super.key, required this.onReport, required this.onOpenMap});
 
   final VoidCallback onReport;
-  final ValueChanged<IssueCategory> onSelectCategory;
   final VoidCallback onOpenMap;
 
   @override
@@ -235,35 +229,6 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                   const SizedBox(height: 20),
-
-                  // 4-Column Quick Category Icon Row (Screen 1.2)
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      const spacing = 10.0;
-                      final tileWidth =
-                          (constraints.maxWidth - spacing * 3) / 4;
-                      return Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final category
-                              in IssueCategory.primaryCategories)
-                            SizedBox(
-                              width: tileWidth,
-                              child: _CategoryTile(
-                                category: category,
-                                tr: tr,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  widget.onSelectCategory(category);
-                                },
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 24),
 
                   // Tracking & Area News Section Header
                   Row(
@@ -634,79 +599,6 @@ class _AreaNewsPreviewCard extends StatelessWidget {
             label: Text(tr.paired('បើកទំព័រព័ត៌មាន', 'Open Area News')),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _CategoryTile extends StatelessWidget {
-  const _CategoryTile({
-    required this.category,
-    required this.tr,
-    required this.onTap,
-  });
-
-  final IssueCategory category;
-  final Bilingual tr;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      excludeSemantics: true,
-      label: tr.paired(category.khmerName, category.englishName),
-      child: PressableScale(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.border),
-              boxShadow: AppColors.cardShadow,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.tealSoft,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(
-                    Bilingual.categoryIcon(category),
-                    color: AppColors.teal,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  tr.categoryPrimary(category),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                  ),
-                ),
-                Text(
-                  tr.categorySecondary(category),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 9, color: AppColors.muted),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
