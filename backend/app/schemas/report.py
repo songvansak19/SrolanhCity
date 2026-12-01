@@ -127,10 +127,9 @@ class ReportCreateRequest(BaseModel):
     )
     voice_transcript: str | None = Field(default=None, alias="voiceTranscript")
     photo_base64: str | None = Field(default=None, alias="photoBase64")
-    photo_verification_token: str | None = Field(
-        default=None, alias="photoVerificationToken"
-    )
+    photo_verification_token: str | None = Field(default=None, alias="photoVerificationToken")
     force_create_new: bool = Field(default=False, alias="forceCreateNew")
+    client_report_id: str | None = Field(default=None, max_length=64, alias="clientReportId")
 
 
 class ReportQuickEditRequest(BaseModel):
@@ -152,6 +151,7 @@ class ReportResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True, from_attributes=True)
 
     id: str
+    client_report_id: str | None = Field(default=None, alias="clientReportId")
     category: IssueCategoryEnum
     khmer_title: str = Field(alias="khmerTitle")
     english_title: str = Field(alias="englishTitle")
@@ -174,9 +174,10 @@ class ReportResponse(BaseModel):
     additional_local_photo_paths: list[str] = Field(
         default_factory=list, alias="additionalLocalPhotoPaths"
     )
-    resolved_after_asset_path: str | None = Field(
-        default=None, alias="resolvedAfterAssetPath"
-    )
+    resolved_after_asset_path: str | None = Field(default=None, alias="resolvedAfterAssetPath")
+    photo_url: str | None = Field(default=None, alias="photoUrl")
+    additional_photo_urls: list[str] = Field(default_factory=list, alias="additionalPhotoUrls")
+    resolved_after_photo_url: str | None = Field(default=None, alias="resolvedAfterPhotoUrl")
     is_anonymous: bool = Field(default=True, alias="isAnonymous")
     exif_stripped: bool = Field(default=True, alias="exifStripped")
     is_mine: bool = Field(default=False, alias="isMine")
@@ -189,9 +190,7 @@ class ReportResponse(BaseModel):
         default=None, alias="userSupportDistanceMeters"
     )
     user_support_area_khmer: str | None = Field(default=None, alias="userSupportAreaKhmer")
-    user_support_area_english: str | None = Field(
-        default=None, alias="userSupportAreaEnglish"
-    )
+    user_support_area_english: str | None = Field(default=None, alias="userSupportAreaEnglish")
     user_support_reason: str | None = Field(default=None, alias="userSupportReason")
     location_verification_tier: LocationVerificationTierEnum | None = Field(
         default=None, alias="locationVerificationTier"
@@ -207,12 +206,8 @@ class ReportResponse(BaseModel):
     created_at: datetime = Field(alias="createdAt")
     priority: PriorityBreakdownSchema | None = None
     timeline: list[TimelineEntrySchema] = Field(default_factory=list)
-    citizen_comments: list[CitizenCommentOut] = Field(
-        default_factory=list, alias="citizenComments"
-    )
-    nearby_duplicate_ids: list[str] = Field(
-        default_factory=list, alias="nearbyDuplicateIds"
-    )
+    citizen_comments: list[CitizenCommentOut] = Field(default_factory=list, alias="citizenComments")
+    nearby_duplicate_ids: list[str] = Field(default_factory=list, alias="nearbyDuplicateIds")
 
 
 class MapViewportQuery(BaseModel):
@@ -271,3 +266,36 @@ class MapViewportResponse(BaseModel):
     provinces: list[ProvinceClusterItemSchema] = Field(default_factory=list)
     areas: list[AreaClusterItemSchema] = Field(default_factory=list)
     pins: list[SingleReportPinItemSchema] = Field(default_factory=list)
+    truncated: bool = False
+
+
+class ReportMarkerItem(BaseModel):
+    """Lightweight marker payload for `GET /api/v1/reports/markers` (no child collections/blobs)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    lat: float
+    lng: float
+    category: IssueCategoryEnum
+    status: ReportStatusEnum
+    severity: int = Field(ge=1, le=5)
+    priority_level: int = Field(ge=1, le=5)
+    khmer_title: str
+    english_title: str
+    province_code: str
+    affected_citizens: int = Field(ge=1)
+    joined_by_current_user: bool = False
+    photo_asset_path: str | None = None
+    photo_url: str | None = None
+    created_at: datetime
+
+
+class ReportMarkersResponse(BaseModel):
+    """Viewport-bounded lightweight markers/clusters response for `GET /api/v1/reports/markers`."""
+
+    markers: list[ReportMarkerItem] = Field(default_factory=list)
+    clusters: list[ProvinceClusterItemSchema | AreaClusterItemSchema] = Field(default_factory=list)
+    zoom_tier: ClusterTierEnum
+    total_in_viewport: int = 0
+    truncated: bool = False

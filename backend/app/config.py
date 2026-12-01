@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import warnings
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_PLACEHOLDER_SECRETS = frozenset(
+    {"", "change-me-in-production-use-32-plus-chars", "secret", "changeme"}
+)
 
 
 class Settings(BaseSettings):
@@ -18,7 +23,7 @@ class Settings(BaseSettings):
 
     app_name: str = "SrolanhCity API"
     app_env: Literal["development", "staging", "production", "test"] = "development"
-    debug: bool = True
+    debug: bool = False
     api_v1_prefix: str = "/api/v1"
 
     @field_validator("debug", mode="before")
@@ -33,9 +38,7 @@ class Settings(BaseSettings):
         return value
 
     # PostgreSQL 16 / PostGIS 3.4
-    database_url: str = (
-        "postgresql+asyncpg://srolanhcity:srolanhcity@localhost:5432/srolanhcity"
-    )
+    database_url: str = "postgresql+asyncpg://srolanhcity:srolanhcity@localhost:5432/srolanhcity"
 
     # Redis 7
     redis_url: str = "redis://localhost:6379/0"
@@ -53,10 +56,19 @@ class Settings(BaseSettings):
     gemini_audio_model: str = ""
     gemini_fallback_models: str = ""
 
-    # Auth (PyJWT)
+    # Auth (PyJWT, Refresh Tokens, OTP & Authority)
     jwt_secret_key: str = "change-me-in-production-use-32-plus-chars"
     jwt_algorithm: str = "HS256"
     jwt_access_token_expire_minutes: int = 1440
+    jwt_refresh_token_expire_days: int = 30
+    authority_require_totp: bool = False
+    otp_provider: Literal["dev", "twilio"] = "dev"
+    otp_expire_seconds: int = 300
+    otp_max_attempts: int = 5
+    otp_resend_cooldown_seconds: int = 60
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_verify_service_sid: str = ""
 
     # CORS — includes live GitHub Pages PWA origin + local dev servers
     cors_origins: list[str] = Field(
@@ -72,6 +84,44 @@ class Settings(BaseSettings):
     # Anti-spoof & offline safety
     integrity_mode: Literal["development", "strict"] = "development"
     offline_stub_db: bool = False
+
+    # Request limits, migrations, storage & observability
+    max_request_body_bytes: int = 16 * 1024 * 1024  # 16 MiB (10 MiB photo ~ 13.4 MiB base64)
+    max_photo_bytes: int = 10 * 1024 * 1024
+    run_migrations_on_start: bool = False
+    seed_demo_reports: bool = True
+    photo_legacy_inline: bool = True
+    s3_presign_ttl_seconds: int = 900
+    viewport_max_pins: int = 2000
+    log_json: bool = False
+
+    @model_validator(mode="after")
+    def validate_for_environment(self) -> Settings:
+        """Fail fast on unsafe configuration when running in staging or production."""
+        if self.app_env in {"staging", "production"}:
+            errors: list[str] = []
+            secret = self.jwt_secret_key.strip()
+            if secret in _PLACEHOLDER_SECRETS or len(secret) < 32:
+                errors.append("JWT_SECRET_KEY (must be >= 32 chars and non-placeholder)")
+            if self.debug:
+                errors.append("DEBUG (must be false)")
+            if self.database_url.strip().lower().startswith("sqlite"):
+                errors.append("DATABASE_URL (SQLite is not allowed; use PostgreSQL)")
+            if self.s3_access_key == "minioadmin" or self.s3_secret_key == "minioadmin":
+                errors.append(
+                    "S3_ACCESS_KEY/S3_SECRET_KEY (default minioadmin credentials not allowed)"
+                )
+            if not self.cors_origins or any(o.strip() == "*" for o in self.cors_origins):
+                errors.append("CORS_ORIGINS (must be explicit non-wildcard origins)")
+            if errors:
+                raise ValueError("Unsafe production configuration: " + ", ".join(errors))
+            if self.integrity_mode != "strict":
+                warnings.warn(
+                    "INTEGRITY_MODE is not 'strict' in production/staging.",
+                    UserWarning,
+                    stacklevel=2,
+                )
+        return self
 
 
 @lru_cache

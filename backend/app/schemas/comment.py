@@ -36,9 +36,7 @@ class CommentCreateRequest(BaseModel):
     text: str
     is_anonymous: bool = Field(default=False, alias="isAnonymous")
     author_name: str | None = Field(default=None, alias="authorName")
-    verification_tier: SupportVerificationTierEnum | None = Field(
-        default=None, alias="supportTier"
-    )
+    verification_tier: SupportVerificationTierEnum | None = Field(default=None, alias="supportTier")
     remote_area: str | None = Field(default=None, alias="supportAreaEnglish")
     support_area_khmer: str | None = Field(default=None, alias="supportAreaKhmer")
     support_reason_category: SupportReasonCategoryEnum | None = Field(
@@ -70,9 +68,7 @@ class CitizenCommentOut(BaseModel):
     author_name: str | None = Field(default=None, alias="authorName")
     severity: int | None = Field(default=None, ge=1, le=5)
     voice_transcript: str | None = Field(default=None, alias="voiceTranscript")
-    verification_tier: SupportVerificationTierEnum | None = Field(
-        default=None, alias="supportTier"
-    )
+    verification_tier: SupportVerificationTierEnum | None = Field(default=None, alias="supportTier")
     support_area_khmer: str | None = Field(default=None, alias="supportAreaKhmer")
     remote_area: str | None = Field(default=None, alias="supportAreaEnglish")
     support_reason_category: SupportReasonCategoryEnum | None = Field(

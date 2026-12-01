@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import hashlib
+import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Annotated
+from uuid import uuid4
 
 import jwt
 from fastapi import Depends, HTTPException, status
@@ -33,6 +36,7 @@ class TokenClaims(BaseModel):
     english_name: str = "Guest"
     province_code: str | None = None
     agency_code: str | None = None
+    jti: str | None = None
     iat: int | None = None
     exp: int | None = None
 
@@ -50,9 +54,7 @@ def create_access_token(
     """Create a signed HS256 JWT token via PyJWT."""
     settings = get_settings()
     now = datetime.now(UTC)
-    expire = now + (
-        expires_delta or timedelta(minutes=settings.jwt_access_token_expire_minutes)
-    )
+    expire = now + (expires_delta or timedelta(minutes=settings.jwt_access_token_expire_minutes))
     payload = {
         "sub": subject,
         "role": role.value,
@@ -60,6 +62,7 @@ def create_access_token(
         "english_name": english_name,
         "province_code": province_code,
         "agency_code": agency_code,
+        "jti": str(uuid4()),
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
     }
@@ -68,6 +71,17 @@ def create_access_token(
         settings.jwt_secret_key,
         algorithm=settings.jwt_algorithm,
     )
+
+
+def hash_refresh_token(raw_token: str) -> str:
+    """Return SHA-256 hex digest of a raw refresh token."""
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def generate_refresh_token() -> tuple[str, str]:
+    """Generate a high-entropy refresh token and its SHA-256 hash."""
+    raw = secrets.token_urlsafe(48)
+    return raw, hash_refresh_token(raw)
 
 
 def decode_access_token(token: str) -> TokenClaims:

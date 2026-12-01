@@ -49,9 +49,7 @@ def _to_comment_out(
         severity=row.severity,
         voice_transcript=row.voice_transcript,
         verification_tier=(
-            SupportVerificationTierEnum(row.verification_tier)
-            if row.verification_tier
-            else None
+            SupportVerificationTierEnum(row.verification_tier) if row.verification_tier else None
         ),
         support_area_khmer=row.remote_area_khmer,
         remote_area=row.remote_area_english,
@@ -118,9 +116,7 @@ async def add_comment(
         remote_area_khmer=payload.support_area_khmer,
         remote_area_english=payload.remote_area,
         support_reason_category=(
-            payload.support_reason_category.value
-            if payload.support_reason_category
-            else None
+            payload.support_reason_category.value if payload.support_reason_category else None
         ),
         created_at=datetime.now(UTC),
         updated_at=datetime.now(UTC),

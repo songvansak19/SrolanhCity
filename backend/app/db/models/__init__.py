@@ -10,13 +10,14 @@ from app.db.models.report import (
     ReportSupport,
     ReportTimelineEntry,
 )
-from app.db.models.user import User
+from app.db.models.user import RefreshToken, User
 
 __all__ = [
     "Agency",
     "Alert",
     "AuditLog",
     "Province",
+    "RefreshToken",
     "Report",
     "ReportComment",
     "ReportPhoto",

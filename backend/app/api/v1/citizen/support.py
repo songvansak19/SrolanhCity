@@ -116,9 +116,7 @@ async def add_support_vote(
         .all()
     )
     supports_24h = len(recent_supports)
-    remote_province_24h = sum(
-        1 for s in recent_supports if s.verification_tier == "remoteProvince"
-    )
+    remote_province_24h = sum(1 for s in recent_supports if s.verification_tier == "remoteProvince")
     allowed, error_msg = evaluate_support_limits(
         supports_used_24h=supports_24h,
         remote_province_supports_24h=remote_province_24h,
@@ -135,9 +133,7 @@ async def add_support_vote(
         distance_meters=payload.distance_meters,
         remote_area_english=payload.remote_area,
         support_reason_category=(
-            payload.support_reason_category.value
-            if payload.support_reason_category
-            else None
+            payload.support_reason_category.value if payload.support_reason_category else None
         ),
         support_reason_note=payload.support_reason_note,
         integrity_risk_level=(
@@ -165,8 +161,7 @@ async def add_support_vote(
         remote_area=payload.remote_area,
         supports_used_24h=supports_24h + 1,
         remote_province_supports_24h=(
-            remote_province_24h
-            + (1 if payload.verification_tier.value == "remoteProvince" else 0)
+            remote_province_24h + (1 if payload.verification_tier.value == "remoteProvince" else 0)
         ),
         joined_by_current_user=True,
     )

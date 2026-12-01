@@ -16,6 +16,7 @@ from pydantic import ValidationError
 
 from app.config import Settings, get_settings
 from app.core.exif import strip_jpeg_metadata
+from app.core.media import detect_image_mime as _detect_image_mime
 from app.schemas.ai import (
     ClassifyIssueRequest,
     ClassifyIssueResponse,
@@ -119,13 +120,7 @@ class AiProxyService:
 
     @staticmethod
     def detect_image_mime(raw: bytes) -> str | None:
-        if raw.startswith(b"\xff\xd8\xff"):
-            return "image/jpeg"
-        if raw.startswith(b"\x89PNG\r\n\x1a\n"):
-            return "image/png"
-        if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
-            return "image/webp"
-        return None
+        return _detect_image_mime(raw)
 
     @classmethod
     def canonical_photo_sha256(cls, raw: bytes) -> str:
@@ -284,9 +279,7 @@ class AiProxyService:
                 raise AiUpstreamResponseError(
                     f"Upstream AI error ({selected_model}): {exc}"
                 ) from exc
-        raise AiUpstreamResponseError(
-            f"Upstream AI error ({candidates[-1]}): {last_exc}"
-        )
+        raise AiUpstreamResponseError(f"Upstream AI error ({candidates[-1]}): {last_exc}")
 
     async def classify_issue(
         self,
@@ -340,18 +333,14 @@ class AiProxyService:
                 data.get("is_civic_issue", False), field_name="is_civic_issue"
             )
             is_public_space = (
-                self._require_strict_bool(
-                    data["is_public_space"], field_name="is_public_space"
-                )
+                self._require_strict_bool(data["is_public_space"], field_name="is_public_space")
                 if "is_public_space" in data
                 else True
             )
             raw_cat = self._require_optional_str(data.get("category"), field_name="category")
             valid_cats = {c.value for c in IssueCategoryEnum}
             category = IssueCategoryEnum(raw_cat) if raw_cat in valid_cats else None
-            raw_sev = self._require_strict_int(
-                data.get("severity", 3), field_name="severity"
-            )
+            raw_sev = self._require_strict_int(data.get("severity", 3), field_name="severity")
             normalized_sev = 2 if raw_sev <= 2 else (5 if raw_sev >= 4 else 3)
             confidence = max(
                 1,
@@ -400,8 +389,7 @@ class AiProxyService:
                         "Please take a clear photo of the street problem."
                     )
                     default_km_reason = (
-                        "រូបភាពនេះមិនបង្ហាញច្បាស់ពីបញ្ហាហេដ្ឋារចនាសម្ព័ន្ធសាធារណៈទេ។ "
-                        "សូមថតរូបបញ្ហាលើផ្លូវឱ្យច្បាស់។"
+                        "រូបភាពនេះមិនបង្ហាញច្បាស់ពីបញ្ហាហេដ្ឋារចនាសម្ព័ន្ធសាធារណៈទេ។ សូមថតរូបបញ្ហាលើផ្លូវឱ្យច្បាស់។"
                     )
                 english_reason = self._sanitize_citizen_text(
                     raw_english_reason, lang="en", fallback=default_en_reason

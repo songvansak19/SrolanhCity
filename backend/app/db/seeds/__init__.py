@@ -107,9 +107,7 @@ async def seed_reference_data(session: AsyncSession) -> dict[str, int]:
     agencies_inserted = 0
 
     for item in CAMBODIA_PROVINCES:
-        existing = await session.scalar(
-            sa.select(Province).where(Province.code == item.code)
-        )
+        existing = await session.scalar(sa.select(Province).where(Province.code == item.code))
         if existing is None:
             session.add(
                 Province(

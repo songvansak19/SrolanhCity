@@ -1737,6 +1737,11 @@ class _MapPageState extends State<MapPage> {
                                 _activeReportId = report.id;
                                 _customPin = null;
                               });
+                              unawaited(
+                                ReportScope.read(
+                                  context,
+                                ).loadReportDetail(report.id),
+                              );
                               _openIncidentSheet(report, tr);
                             },
                           ),

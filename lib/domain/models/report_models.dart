@@ -1255,6 +1255,42 @@ class CivicReport {
     final extras = rawExtras is List
         ? rawExtras.whereType<String>().toList()
         : const <String>[];
+    final rawExtraUrls =
+        json['additionalPhotoUrls'] ?? json['additional_photo_urls'];
+    final extraUrls = rawExtraUrls is List
+        ? rawExtraUrls.whereType<String>().toList()
+        : const <String>[];
+    final effectiveExtras = (extraUrls.isNotEmpty &&
+            (extras.isEmpty || extras.every((p) => p.startsWith('reports/'))))
+        ? extraUrls
+        : extras;
+    final remotePhotoUrl =
+        (json['photoUrl'] as String?) ?? (json['photo_url'] as String?);
+    final rawLocalPhoto =
+        (json['localPhotoPath'] as String?) ??
+        (json['local_photo_path'] as String?);
+    final effectiveLocalPhoto =
+        (remotePhotoUrl != null &&
+                remotePhotoUrl.isNotEmpty &&
+                (rawLocalPhoto == null ||
+                    rawLocalPhoto.isEmpty ||
+                    rawLocalPhoto.startsWith('reports/')))
+            ? remotePhotoUrl
+            : rawLocalPhoto;
+    final remoteAfterUrl =
+        (json['resolvedAfterPhotoUrl'] as String?) ??
+        (json['resolved_after_photo_url'] as String?);
+    final rawAfterAsset =
+        (json['resolvedAfterAssetPath'] as String?) ??
+        (json['resolved_after_asset_path'] as String?);
+    final effectiveAfterAsset =
+        (remoteAfterUrl != null &&
+                remoteAfterUrl.isNotEmpty &&
+                (rawAfterAsset == null ||
+                    rawAfterAsset.isEmpty ||
+                    rawAfterAsset.startsWith('reports/')))
+            ? remoteAfterUrl
+            : rawAfterAsset;
     final rawCategory = IssueCategory.fromName(json['category'] as String?);
     final rawPhotoAsset =
         (json['photoAssetPath'] as String?) ??
@@ -1323,13 +1359,9 @@ class CivicReport {
       photoAssetPath: (rawPhotoAsset != null && rawPhotoAsset.isNotEmpty)
           ? rawPhotoAsset
           : null,
-      localPhotoPath:
-          (json['localPhotoPath'] as String?) ??
-          (json['local_photo_path'] as String?),
-      additionalLocalPhotoPaths: extras,
-      resolvedAfterAssetPath:
-          (json['resolvedAfterAssetPath'] as String?) ??
-          (json['resolved_after_asset_path'] as String?),
+      localPhotoPath: effectiveLocalPhoto,
+      additionalLocalPhotoPaths: effectiveExtras,
+      resolvedAfterAssetPath: effectiveAfterAsset,
       isAnonymous:
           (json['isAnonymous'] as bool?) ??
           (json['is_anonymous'] as bool?) ??
@@ -1402,6 +1434,74 @@ class CivicReport {
           DateTime.now(),
       timeline: entries,
       citizenComments: comments,
+    );
+  }
+
+  /// Parses a lightweight marker item returned by `GET /api/v1/reports/markers`.
+  factory CivicReport.fromMarkerJson(Map<String, dynamic> json) {
+    final coords = LatLng(
+      (json['lat'] as num?)?.toDouble() ?? 11.5564,
+      (json['lng'] as num?)?.toDouble() ?? 104.9282,
+    );
+    final provinceCodeRaw =
+        (json['provinceCode'] as String?) ?? (json['province_code'] as String?);
+    final inferredProvince = CambodiaLocationCatalog.inferProvince(
+      provinceCode: provinceCodeRaw,
+      khmerLocation: '',
+      englishLocation: '',
+      coordinates: coords,
+    );
+    final remotePhotoUrl =
+        (json['photoUrl'] as String?) ?? (json['photo_url'] as String?);
+    final rawPhotoAsset =
+        (json['photoAssetPath'] as String?) ??
+        (json['photo_asset_path'] as String?);
+    final joined =
+        (json['joinedByCurrentUser'] as bool?) ??
+        (json['joined_by_current_user'] as bool?) ??
+        false;
+    return CivicReport(
+      id: (json['id'] as String?) ?? '#SC-00000',
+      category: IssueCategory.fromName(json['category'] as String?),
+      khmerTitle:
+          (json['khmerTitle'] as String?) ??
+          (json['khmer_title'] as String?) ??
+          '',
+      englishTitle:
+          (json['englishTitle'] as String?) ??
+          (json['english_title'] as String?) ??
+          '',
+      description: '',
+      khmerLocation: inferredProvince.khmer,
+      englishLocation: inferredProvince.english,
+      coordinates: coords,
+      provinceCode: provinceCodeRaw ?? inferredProvince.code,
+      khmerProvince: inferredProvince.khmer,
+      englishProvince: inferredProvince.english,
+      roadClass: RoadClass.secondary,
+      severity: (json['severity'] as num?)?.toInt() ?? 3,
+      affectedCitizens:
+          (json['affectedCitizens'] as num?)?.toInt() ??
+          (json['affected_citizens'] as num?)?.toInt() ??
+          1,
+      status: ReportStatus.fromName(json['status'] as String?),
+      khmerAgency: '',
+      englishAgency: '',
+      photoAssetPath: (rawPhotoAsset != null && rawPhotoAsset.isNotEmpty)
+          ? rawPhotoAsset
+          : null,
+      localPhotoPath: (remotePhotoUrl != null && remotePhotoUrl.isNotEmpty)
+          ? remotePhotoUrl
+          : null,
+      joinedByCurrentUser: joined,
+      isMine: joined,
+      createdAt:
+          _parseIsoDateTime(
+            (json['createdAt'] as String?) ?? (json['created_at'] as String?),
+          ) ??
+          DateTime.now(),
+      timeline: const <TimelineEntry>[],
+      citizenComments: const <CitizenComment>[],
     );
   }
 }

@@ -1941,6 +1941,80 @@ class ReportRepository extends ChangeNotifier {
     }
   }
 
+  /// Fetches lightweight map markers from `/api/v1/reports/markers` without
+  /// overwriting already-hydrated report details (`timeline`, `description`).
+  Future<List<CivicReport>?> refreshMapMarkers({
+    double minLat = 9.9,
+    double minLng = 102.3,
+    double maxLat = 14.7,
+    double maxLng = 107.7,
+    double zoom = 15.0,
+    bool includeResolved = true,
+  }) async {
+    if (!await _ensureBackendSession()) return null;
+    final markers = await apiService.fetchReportMarkers(
+      minLat: minLat,
+      minLng: minLng,
+      maxLat: maxLat,
+      maxLng: maxLng,
+      zoom: zoom,
+      includeResolved: includeResolved,
+    );
+    if (markers == null) return null;
+
+    final existingById = <String, CivicReport>{
+      for (final r in _reports) r.id: r,
+    };
+    final localOnly = _reports
+        .where(
+          (r) =>
+              r.syncStatus == SyncStatus.pendingSync ||
+              r.syncStatus == SyncStatus.rejectedByAi ||
+              _inFlightCreationIds.contains(r.id),
+        )
+        .toList(growable: false);
+    final localOnlyIds = localOnly.map((r) => r.id).toSet();
+    final merged = markers
+        .where((r) => !localOnlyIds.contains(r.id))
+        .map((marker) {
+          final prev = existingById[marker.id];
+          if (prev != null && prev.timeline.isNotEmpty) {
+            return prev.copyWith(
+              status: marker.status,
+              severity: marker.severity,
+              affectedCitizens: marker.affectedCitizens,
+              joinedByCurrentUser: marker.joinedByCurrentUser,
+              isMine: prev.isMine || marker.joinedByCurrentUser,
+            );
+          }
+          return marker;
+        })
+        .toList(growable: false);
+    _reports
+      ..clear()
+      ..addAll(localOnly)
+      ..addAll(merged);
+    _persist();
+    notifyListeners();
+    return merged;
+  }
+
+  /// Hydrates full report details (comments, timeline, presigned photos) on tap.
+  Future<CivicReport?> loadReportDetail(String reportId) async {
+    if (!await _ensureBackendSession()) return null;
+    final detail = await apiService.fetchReportDetail(reportId);
+    if (detail == null) return null;
+    final idx = _reports.indexWhere((r) => r.id == reportId);
+    if (idx != -1) {
+      _reports[idx] = detail;
+    } else {
+      _reports.insert(0, detail);
+    }
+    _persist();
+    notifyListeners();
+    return detail;
+  }
+
   void _connectLiveUpdates() {
     if (_disposed || !_isOnline || !apiService.isConfigured) return;
     if (_closeWebSocket != null) return;

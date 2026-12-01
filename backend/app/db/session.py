@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
@@ -20,10 +20,22 @@ _session_factory: async_sessionmaker[AsyncSession] | None = None
 class OfflineStubResult:
     """Minimal query result returned by `OfflineStubSession` when offline."""
 
+    def first(self) -> None:
+        return None
+
+    def one_or_none(self) -> None:
+        return None
+
+    def scalar(self) -> None:
+        return None
+
     def scalar_one_or_none(self) -> None:
         return None
 
     def scalars(self) -> OfflineStubResult:
+        return self
+
+    def mappings(self) -> OfflineStubResult:
         return self
 
     def all(self) -> list[Any]:
@@ -110,18 +122,23 @@ async def get_db() -> AsyncGenerator[AsyncSession | OfflineStubSession]:
             raise
 
 
-async def check_db_health() -> dict[str, str]:
+async def check_db_health(settings: Settings | None = None) -> dict[str, str]:
     """Check database readiness safely without raising unhandled exceptions."""
-    settings = get_settings()
-    if settings.offline_stub_db:
+    cfg = settings or get_settings()
+    if cfg.offline_stub_db:
         return {"status": "stub", "mode": "offline"}
+    default_url = get_settings().database_url
+    custom_url = cfg.database_url if cfg.database_url != default_url else None
+    engine = get_engine(custom_url)
     try:
-        engine = get_engine()
         async with engine.connect() as conn:
             await conn.execute(sa.text("SELECT 1"))
         return {"status": "ok"}
     except Exception as exc:
         return {"status": "unavailable", "detail": type(exc).__name__}
+    finally:
+        if custom_url is not None:
+            await engine.dispose()
 
 
 def reset_db_state() -> None:

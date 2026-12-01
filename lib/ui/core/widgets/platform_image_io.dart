@@ -43,6 +43,15 @@ Widget buildLocalImageWidget({
       );
     }
   }
+  if (path.startsWith('http://') || path.startsWith('https://')) {
+    return Image.network(
+      path,
+      width: width,
+      height: height,
+      fit: fit,
+      errorBuilder: errorBuilder,
+    );
+  }
   return Image.file(
     File(path),
     width: width,

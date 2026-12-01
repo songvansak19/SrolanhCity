@@ -12,8 +12,35 @@ class Report(TimestampMixin, Base):
     """Master civic incident report (`CivicReport` in `report_models.dart`)."""
 
     __tablename__ = "reports"
+    __table_args__ = (
+        sa.CheckConstraint("severity >= 1 AND severity <= 5", name="severity_range"),
+        sa.CheckConstraint(
+            "priority_level >= 1 AND priority_level <= 5", name="priority_level_range"
+        ),
+        sa.CheckConstraint(
+            "citizen_rating IS NULL OR (citizen_rating >= 1 AND citizen_rating <= 5)",
+            name="citizen_rating_range",
+        ),
+        sa.CheckConstraint("affected_citizens >= 1", name="affected_citizens_min"),
+        sa.CheckConstraint("lat >= -90.0 AND lat <= 90.0", name="lat_range"),
+        sa.CheckConstraint("lng >= -180.0 AND lng <= 180.0", name="lng_range"),
+        sa.CheckConstraint(
+            "status IN ('submitted', 'scheduled', 'crewDispatched', 'resolved')",
+            name="status_valid",
+        ),
+        sa.CheckConstraint(
+            "category IN ('pothole', 'streetlight', 'drain', 'trash', 'other')",
+            name="category_valid",
+        ),
+        sa.Index("ix_reports_status_created_at", "status", "created_at"),
+        sa.Index("ix_reports_province_status", "province_code", "status"),
+        sa.Index("ix_reports_category_status", "category", "status"),
+    )
 
     id: Mapped[str] = mapped_column(sa.String(32), primary_key=True)  # e.g. "#SC-20481"
+    client_report_id: Mapped[str | None] = mapped_column(
+        sa.String(64), unique=True, nullable=True, index=True
+    )
     category: Mapped[str] = mapped_column(sa.String(32), nullable=False, index=True)
     khmer_title: Mapped[str] = mapped_column(sa.String(240), nullable=False)
     english_title: Mapped[str] = mapped_column(sa.String(240), nullable=False)
@@ -103,6 +130,9 @@ class ReportPhoto(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         index=True,
     )
     object_key: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    storage_key: Mapped[str | None] = mapped_column(sa.Text, nullable=True, index=True)
+    content_type: Mapped[str | None] = mapped_column(sa.String(64), nullable=True)
+    size_bytes: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     photo_sha256: Mapped[str | None] = mapped_column(sa.String(64), nullable=True, index=True)
     is_after_proof: Mapped[bool] = mapped_column(sa.Boolean, default=False, nullable=False)
     exif_stripped: Mapped[bool] = mapped_column(sa.Boolean, default=True, nullable=False)
@@ -114,6 +144,7 @@ class ReportComment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     """Citizen or supporter comment attached to a report."""
 
     __tablename__ = "report_comments"
+    __table_args__ = (sa.Index("ix_report_comments_report_created", "report_id", "created_at"),)
 
     report_id: Mapped[str] = mapped_column(
         sa.String(32),
@@ -147,6 +178,10 @@ class ReportSupport(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "report_supports"
     __table_args__ = (
         sa.UniqueConstraint("report_id", "user_id", name="uq_report_supports_report_user"),
+        sa.CheckConstraint(
+            "distance_meters IS NULL OR distance_meters >= 0",
+            name="distance_nonneg",
+        ),
     )
 
     report_id: Mapped[str] = mapped_column(
@@ -178,6 +213,7 @@ class ReportTimelineEntry(UUIDPrimaryKeyMixin, Base):
     """Four-stage status timeline entry (`submitted`, `scheduled`, `crewDispatched`, `resolved`)."""
 
     __tablename__ = "report_timeline_entries"
+    __table_args__ = (sa.Index("ix_report_timeline_entries_report_ts", "report_id", "timestamp"),)
 
     report_id: Mapped[str] = mapped_column(
         sa.String(32),

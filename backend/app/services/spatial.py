@@ -65,6 +65,26 @@ class SpatialService:
             radius_meters,
         )
 
+    @staticmethod
+    def build_bbox_clause(
+        *,
+        min_lat: float,
+        min_lng: float,
+        max_lat: float,
+        max_lng: float,
+        use_postgis: bool = False,
+    ) -> ColumnElement[bool]:
+        """Build PostGIS GIST `ST_MakeEnvelope` bbox filter or lat/lng range fallback."""
+        if use_postgis:
+            envelope = sa.func.ST_MakeEnvelope(min_lng, min_lat, max_lng, max_lat, 4326)
+            return sa.func.ST_Intersects(Report.geom, envelope)
+        return sa.and_(
+            Report.lat >= min_lat,
+            Report.lat <= max_lat,
+            Report.lng >= min_lng,
+            Report.lng <= max_lng,
+        )
+
     @classmethod
     def find_nearby_duplicates(
         cls,
@@ -214,6 +234,75 @@ class SpatialService:
             total_matching=len(filtered),
             pins=[SingleReportPinItemSchema(report=r) for r in filtered],
         )
+
+    @staticmethod
+    def build_province_clusters_from_aggregates(
+        agg_rows: list[Any],
+    ) -> tuple[list[ProvinceClusterItemSchema], int]:
+        """Convert SQL GROUP BY province rows into cluster schemas and total count."""
+        provinces: list[ProvinceClusterItemSchema] = []
+        total_matching = 0
+        for row in agg_rows:
+            count = int(row.report_count or 0)
+            if count <= 0:
+                continue
+            total_matching += count
+            open_count = int(row.open_count or 0)
+            max_level = int(row.max_priority_level or 1)
+            provinces.append(
+                ProvinceClusterItemSchema(
+                    province_code=str(row.province_code),
+                    khmer_province=str(row.khmer_province or ""),
+                    english_province=str(row.english_province or ""),
+                    lat=round(float(row.avg_lat), 5),
+                    lng=round(float(row.avg_lng), 5),
+                    count=count,
+                    max_priority_level=max(1, min(5, max_level)),
+                    all_resolved=(open_count == 0),
+                )
+            )
+        return provinces, total_matching
+
+    @classmethod
+    def bucket_area_rows(
+        cls,
+        rows: list[Any],
+        *,
+        zoom: float,
+    ) -> tuple[list[AreaClusterItemSchema], list[Any]]:
+        """Group pre-ordered lightweight report rows into area clusters and singletons."""
+        cell_deg = cls.adaptive_grid_cell_degrees(zoom)
+        buckets: dict[tuple[int, int], list[Any]] = defaultdict(list)
+        for row in rows:
+            gx = math.floor(float(row.lat) / cell_deg)
+            gy = math.floor(float(row.lng) / cell_deg)
+            buckets[(gx, gy)].append(row)
+
+        areas: list[AreaClusterItemSchema] = []
+        singleton_rows: list[Any] = []
+        for (gx, gy), group in buckets.items():
+            if len(group) == 1:
+                singleton_rows.append(group[0])
+                continue
+            avg_lat = sum(float(r.lat) for r in group) / len(group)
+            avg_lng = sum(float(r.lng) for r in group) / len(group)
+            max_level = max(
+                (int(r.priority_level) for r in group if r.status != "resolved"),
+                default=1,
+            )
+            dominant = Counter(IssueCategoryEnum(r.category) for r in group).most_common(1)[0][0]
+            areas.append(
+                AreaClusterItemSchema(
+                    cluster_id=f"grid-{gx}-{gy}",
+                    lat=round(avg_lat, 5),
+                    lng=round(avg_lng, 5),
+                    count=len(group),
+                    max_priority_level=max(1, min(5, max_level)),
+                    dominant_category=dominant,
+                    all_resolved=all(r.status == "resolved" for r in group),
+                )
+            )
+        return areas, singleton_rows
 
     @staticmethod
     def _max_open_priority(group: list[ReportResponse]) -> int:

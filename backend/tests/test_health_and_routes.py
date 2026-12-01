@@ -259,9 +259,7 @@ async def test_end_to_end_citizen_and_authority_flow_offline(sqlite_app: FastAPI
         assert kpis_res.status_code == 200
         assert kpis_res.json()["resolved_count"] == 1
 
-        heatmap_res = await client.get(
-            "/api/v1/authority/analytics/heatmap", headers=staff_headers
-        )
+        heatmap_res = await client.get("/api/v1/authority/analytics/heatmap", headers=staff_headers)
         assert heatmap_res.status_code == 200
         assert heatmap_res.json()["type"] == "FeatureCollection"
         assert len(heatmap_res.json()["features"]) == 1
@@ -405,9 +403,7 @@ async def test_auth_ownership_self_support_duplicates_and_rating_guards(
         assert orig_cmt.status_code == 201
         orig_cid = orig_cmt.json()["id"]
         assert (
-            await client.delete(
-                f"/api/v1/reports/{enc_rid}/comments/{orig_cid}", headers=headers_a
-            )
+            await client.delete(f"/api/v1/reports/{enc_rid}/comments/{orig_cid}", headers=headers_a)
         ).status_code == 403
 
         b_cmt = await client.post(
@@ -421,14 +417,10 @@ async def test_auth_ownership_self_support_duplicates_and_rating_guards(
             await client.delete(f"/api/v1/reports/{enc_rid}/comments/{b_cid}")
         ).status_code == 401
         assert (
-            await client.delete(
-                f"/api/v1/reports/{enc_rid}/comments/{b_cid}", headers=headers_a
-            )
+            await client.delete(f"/api/v1/reports/{enc_rid}/comments/{b_cid}", headers=headers_a)
         ).status_code == 403
         assert (
-            await client.delete(
-                f"/api/v1/reports/{enc_rid}/comments/{b_cid}", headers=headers_b
-            )
+            await client.delete(f"/api/v1/reports/{enc_rid}/comments/{b_cid}", headers=headers_b)
         ).status_code == 200
 
         # Rating unresolved report fails (401 unauth, 409 unresolved), succeeds once resolved
@@ -640,7 +632,15 @@ async def test_repeat_phone_otp_verify_and_audit_json_escaping(
         import app.api.v1.citizen.auth as auth_mod
         from app.api.v1.citizen.auth import PhoneOtpVerifyRequest, verify_phone_otp
 
-        prod_settings = Settings(app_env="production", offline_stub_db=True)
+        prod_settings = Settings(
+            _env_file=None,
+            app_env="production",
+            database_url="postgresql+asyncpg://u:p@db.example.com:5432/srolanhcity",
+            jwt_secret_key="a-very-strong-production-secret-key-with-at-least-32-chars",
+            s3_access_key="r2-prod-access-key",
+            s3_secret_key="r2-prod-secret-key",
+            integrity_mode="strict",
+        )
         orig_get_settings = auth_mod.get_settings
         auth_mod.get_settings = lambda: prod_settings
         try:

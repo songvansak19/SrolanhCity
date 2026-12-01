@@ -104,10 +104,7 @@ def haversine_meters(lat1: float, lng1: float, lat2: float, lng2: float) -> floa
     d_phi = math.radians(lat2 - lat1)
     d_lambda = math.radians(lng2 - lng1)
 
-    a = (
-        math.sin(d_phi / 2.0) ** 2
-        + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2.0) ** 2
-    )
+    a = math.sin(d_phi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2.0) ** 2
     c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
     return _EARTH_RADIUS_METERS * c
 

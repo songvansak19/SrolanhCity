@@ -196,6 +196,51 @@ class CivicBackendApiService {
     return reports;
   }
 
+  /// Fetches lightweight map markers from `GET /api/v1/reports/markers`.
+  Future<List<CivicReport>?> fetchReportMarkers({
+    double minLat = 9.9,
+    double minLng = 102.3,
+    double maxLat = 14.7,
+    double maxLng = 107.7,
+    double zoom = 15.0,
+    bool includeResolved = true,
+  }) async {
+    if (!isConfigured) return null;
+    final decoded = await _sendJson(
+      method: 'GET',
+      uri: _uri('/api/v1/reports/markers', <String, String>{
+        'min_lat': minLat.toString(),
+        'min_lng': minLng.toString(),
+        'max_lat': maxLat.toString(),
+        'max_lng': maxLng.toString(),
+        'zoom': zoom.toString(),
+        'include_resolved': includeResolved.toString(),
+      }),
+    );
+    if (decoded == null) return null;
+    final rawMarkers = decoded['markers'];
+    if (rawMarkers is! List) return null;
+    final markers = <CivicReport>[];
+    for (final item in rawMarkers) {
+      if (item is Map<String, dynamic>) {
+        markers.add(CivicReport.fromMarkerJson(item));
+      }
+    }
+    return markers;
+  }
+
+  /// Fetches full report details (comments, timeline, presigned photos) on tap.
+  Future<CivicReport?> fetchReportDetail(String reportId) async {
+    if (!isConfigured) return null;
+    final encodedId = Uri.encodeComponent(reportId);
+    final decoded = await _sendJson(
+      method: 'GET',
+      uri: _uri('/api/v1/reports/$encodedId'),
+    );
+    if (decoded == null) return null;
+    return CivicReport.fromJson(decoded);
+  }
+
   Future<CivicReport?> createReport(
     CivicReport report, {
     String? photoVerificationToken,
@@ -249,6 +294,7 @@ class CivicBackendApiService {
           'photo_verification_token': ?photoVerificationToken,
           'exif_stripped': report.exifStripped,
           'force_create_new': forceCreateNew,
+          'client_report_id': report.id,
         },
       );
       if (response.statusCode >= 200 && response.statusCode < 300) {
