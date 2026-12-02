@@ -19,6 +19,7 @@ from app.core.auth import UserRole, create_access_token
 from app.db.models.agency import Agency, Province
 from app.db.models.alert import Alert
 from app.db.models.audit import AuditLog
+from app.db.models.user import User
 from app.db.session import OfflineStubSession
 from app.schemas.ai import (
     ClassifyIssueRequest,
@@ -502,6 +503,8 @@ async def test_alerts_auth_scoping_and_cross_user_isolation(
         rid = report_res.json()["id"]
 
         async with sqlite_session_factory() as session:
+            session.add(User(id="alert-user-b", role=UserRole.CITIZEN.value))
+            await session.flush()
             session.add_all(
                 [
                     Alert(

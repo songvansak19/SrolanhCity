@@ -4,6 +4,7 @@ from collections.abc import AsyncGenerator
 
 import pytest
 import pytest_asyncio
+import sqlalchemy as sa
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -51,6 +52,11 @@ def stub_client(stub_app: FastAPI) -> TestClient:
 async def sqlite_session_factory() -> AsyncGenerator[async_sessionmaker[AsyncSession]]:
     """In-memory SQLite async engine with all ORM tables & 25-province seeds."""
     engine = create_async_engine("sqlite+aiosqlite:///:memory:", echo=False)
+
+    @sa.event.listens_for(engine.sync_engine, "connect")
+    def _enable_sqlite_fks(dbapi_conn, _connection_record) -> None:
+        dbapi_conn.execute("PRAGMA foreign_keys=ON")
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 

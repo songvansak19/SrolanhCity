@@ -122,6 +122,8 @@ async def _issue_refresh_token(
 ) -> tuple[str | None, RefreshToken | None]:
     if getattr(db, "is_stub", False):
         return None, None
+    # Ensure any newly added User row is inserted before RefreshToken references user_id.
+    await db.flush()
     raw_token, token_hash = generate_refresh_token()
     row = RefreshToken(
         id=str(uuid4()),
