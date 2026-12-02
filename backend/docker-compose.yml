@@ -55,7 +55,7 @@ services:
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-srolanhcity-media}
       S3_REGION: ${S3_REGION:-auto}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production-use-32-plus-chars}
       INTEGRITY_MODE: ${INTEGRITY_MODE:-development}
     depends_on:

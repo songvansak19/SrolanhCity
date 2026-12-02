@@ -63,7 +63,7 @@ class Settings(BaseSettings):
 
     # Gemini AI Proxy (kept server-side only)
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_audio_model: str = ""
     gemini_fallback_models: str = ""
 
