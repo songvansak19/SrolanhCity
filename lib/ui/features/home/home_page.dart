@@ -11,6 +11,7 @@ import '../../core/l10n.dart';
 import '../../core/report_scope.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/bilingual_text.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/live_time_text.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/offline_sync_banner.dart';
@@ -79,24 +80,36 @@ class _HomePageState extends State<HomePage> {
       sangkat: newsArea.sangkat,
     );
 
-    return SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 740),
-          child: RefreshIndicator(
-            color: AppColors.teal,
-            onRefresh: () async {
-              HapticFeedback.selectionClick();
-              if (repo.isOnline) {
-                await repo.refreshFromBackend();
-              } else {
-                await Future<void>.delayed(const Duration(milliseconds: 220));
-              }
-            },
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(0, 12, 0, 28),
-              child: Column(
+    final topInset = MediaQuery.viewPaddingOf(context).top;
+    final bottomInset = BottomPadding.of(context, minimum: 28);
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const Positioned.fill(child: _HomeAtmosphericBackdrop()),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 740),
+            child: RefreshIndicator(
+              color: AppColors.teal,
+              onRefresh: () async {
+                HapticFeedback.selectionClick();
+                if (repo.isOnline) {
+                  await repo.refreshFromBackend();
+                } else {
+                  await Future<void>.delayed(const Duration(milliseconds: 220));
+                }
+              },
+              child: Scrollbar(
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(
+                    0,
+                    topInset + 12,
+                    0,
+                    bottomInset,
+                  ),
+                  child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
@@ -140,131 +153,178 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
                   Semantics(
                     button: true,
-                    child: InkWell(
-                      onTap: profile.hasHomeArea
-                          ? widget.onOpenMap
-                          : () => Navigator.push<void>(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => const EditProfilePage(),
+                    child: Material(
+                      color: Colors.white.withValues(alpha: 0.78),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(color: AppColors.border),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: profile.hasHomeArea
+                            ? widget.onOpenMap
+                            : () => Navigator.push<void>(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const EditProfilePage(),
+                                ),
                               ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
                             ),
-                      borderRadius: BorderRadius.circular(10),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.location_on_outlined,
-                                size: 15,
-                                color: AppColors.teal,
-                              ),
-                              const SizedBox(width: 5),
-                              Expanded(
-                                child: Text(
-                                  profile.hasHomeArea
-                                      ? tr.paired(
-                                          profile.khmerHomeArea,
-                                          profile.englishHomeArea,
-                                        )
-                                      : tr.paired(
-                                          'កំណត់តំបន់រស់នៅ',
-                                          'Set your home area',
-                                        ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: AppColors.muted,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    fontStyle: profile.hasHomeArea
-                                        ? FontStyle.normal
-                                        : FontStyle.italic,
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.location_on_outlined,
+                                  size: 16,
+                                  color: AppColors.teal,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    profile.hasHomeArea
+                                        ? tr.paired(
+                                            profile.khmerHomeArea,
+                                            profile.englishHomeArea,
+                                          )
+                                        : tr.paired(
+                                            'កំណត់តំបន់រស់នៅ',
+                                            'Set your home area',
+                                          ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: profile.hasHomeArea
+                                          ? AppColors.ink
+                                          : AppColors.muted,
+                                      fontSize: 12.2,
+                                      fontWeight: FontWeight.w600,
+                                      fontStyle: profile.hasHomeArea
+                                          ? FontStyle.normal
+                                          : FontStyle.italic,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const ExcludeSemantics(
-                                child: Icon(
-                                  Icons.chevron_right,
-                                  size: 16,
-                                  color: AppColors.muted,
+                                const ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.chevron_right,
+                                    size: 16,
+                                    color: AppColors.muted,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
 
-                  // Mekong Teal Hero Report Card with Saffron CTA (Screen 1.2)
+                  // Mekong Teal Hero Report Card with layered sheen & Saffron CTA
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(20),
+                    clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
                       gradient: AppColors.heroGradient,
                       borderRadius: BorderRadius.circular(26),
                       boxShadow: AppColors.fabShadow,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Stack(
                       children: [
-                        BilingualText(
-                          bilingual: tr,
-                          khmer: 'ឃើញបញ្ហានៅលើផ្លូវ?',
-                          english: 'Spotted a problem?',
-                          fontSize: 21,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          isHeader: true,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          tr.paired(
-                            'ថតរូប AI នឹងកំណត់ប្រភេទឲ្យ',
-                            'AI sorts it for you',
-                          ),
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.85),
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        PressableScale(
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              onPressed: () {
-                                HapticFeedback.mediumImpact();
-                                widget.onReport();
-                              },
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.saffron,
-                                foregroundColor: AppColors.saffronInk,
-                                minimumSize: const Size.fromHeight(50),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(18),
-                                ),
-                              ),
-                              icon: const Icon(
-                                Icons.camera_alt_outlined,
-                                size: 20,
-                              ),
-                              label: Text(
-                                tr.paired('រាយការណ៍បញ្ហា', 'Report'),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                ),
+                        Positioned(
+                          right: -36,
+                          top: -42,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 140,
+                              height: 140,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white.withValues(alpha: 0.07),
                               ),
                             ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 34,
+                          bottom: -54,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 110,
+                              height: 110,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.saffron.withValues(alpha: 0.1),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              BilingualText(
+                                bilingual: tr,
+                                khmer: 'ឃើញបញ្ហានៅលើផ្លូវ?',
+                                english: 'Spotted a problem?',
+                                fontSize: 21,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                                isHeader: true,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                tr.paired(
+                                  'ថតរូប AI នឹងកំណត់ប្រភេទឲ្យ',
+                                  'AI sorts it for you',
+                                ),
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.88),
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              PressableScale(
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: FilledButton.icon(
+                                    onPressed: () {
+                                      HapticFeedback.mediumImpact();
+                                      widget.onReport();
+                                    },
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: AppColors.saffron,
+                                      foregroundColor: AppColors.saffronInk,
+                                      minimumSize: const Size.fromHeight(50),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(18),
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.camera_alt_outlined,
+                                      size: 20,
+                                    ),
+                                    label: Text(
+                                      tr.paired('រាយការណ៍បញ្ហា', 'Report'),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -314,6 +374,9 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                       TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
                         onPressed: () => Navigator.push<void>(
                           context,
                           MaterialPageRoute<void>(
@@ -326,7 +389,7 @@ class _HomePageState extends State<HomePage> {
                           ),
                         ),
                         child: Text(
-                          tr.paired('មើលទាំងអស់', 'See all'),
+                          tr.primary('មើលទាំងអស់', 'See all'),
                           style: const TextStyle(
                             color: AppColors.teal,
                             fontSize: 12,
@@ -457,18 +520,69 @@ class _HomePageState extends State<HomePage> {
                                   padding: const EdgeInsets.all(20),
                                   decoration: BoxDecoration(
                                     color: Colors.white,
-                                    borderRadius: BorderRadius.circular(22),
+                                    borderRadius: BorderRadius.circular(24),
                                     border: Border.all(color: AppColors.border),
+                                    boxShadow: AppColors.cardShadow,
                                   ),
-                                  child: Text(
-                                    tr.primary(
-                                      'មិនទាន់មានរបាយការណ៍កំពុងតាមដានទេ',
-                                      'No active reports being tracked yet.',
-                                    ),
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: AppColors.muted,
-                                    ),
+                                  child: Column(
+                                    children: [
+                                      Container(
+                                        width: 44,
+                                        height: 44,
+                                        decoration: const BoxDecoration(
+                                          color: AppColors.tealSoft,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.track_changes_rounded,
+                                          size: 22,
+                                          color: AppColors.teal,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        tr.primary(
+                                          'មិនទាន់មានរបាយការណ៍កំពុងតាមដានទេ',
+                                          'No active reports being tracked yet.',
+                                        ),
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: AppColors.ink,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      OutlinedButton.icon(
+                                        onPressed: widget.onReport,
+                                        style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size(48, 48),
+                                          foregroundColor: AppColors.teal,
+                                          side: const BorderSide(
+                                            color: AppColors.teal,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                          ),
+                                        ),
+                                        icon: const Icon(
+                                          Icons.add_a_photo_outlined,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          tr.primary(
+                                            'រាយការណ៍បញ្ហាដំបូង',
+                                            'Report first issue',
+                                          ),
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 12.5,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 )
                               else
@@ -604,11 +718,78 @@ class _HomePageState extends State<HomePage> {
                 ],
               ),
             ),
+            ),
           ),
         ),
-      ),
+        ),
+      ],
     );
   }
+}
+
+/// Subtle layered Mekong Teal & Warm Saffron atmospheric background behind HomePage.
+class _HomeAtmosphericBackdrop extends StatelessWidget {
+  const _HomeAtmosphericBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: CustomPaint(painter: const _HomeAtmosphericBackdropPainter()),
+    );
+  }
+}
+
+class _HomeAtmosphericBackdropPainter extends CustomPainter {
+  const _HomeAtmosphericBackdropPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..color = AppColors.paper);
+
+    // Top mint-teal atmospheric wash behind Greeting & Hero Card.
+    final topWash = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.24, 0.44],
+        colors: [Color(0xFFD6F1EA), Color(0xFFEDF8F4), AppColors.paper],
+      ).createShader(rect);
+    canvas.drawRect(rect, topWash);
+
+    // Soft organic mint curve behind the Hero Card.
+    final arcPath = Path()
+      ..moveTo(0, size.height * 0.16)
+      ..quadraticBezierTo(
+        size.width * 0.45,
+        size.height * 0.24,
+        size.width,
+        size.height * 0.12,
+      )
+      ..lineTo(size.width, 0)
+      ..lineTo(0, 0)
+      ..close();
+    canvas.drawPath(
+      arcPath,
+      Paint()..color = AppColors.tealSoft.withValues(alpha: 0.45),
+    );
+
+    // Warm saffron-cream glow behind the carousel band.
+    final saffronBloom = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(0.65, -0.08),
+        radius: 0.8,
+        colors: [
+          const Color(0xFFFCEBD0).withValues(alpha: 0.55),
+          AppColors.paper.withValues(alpha: 0.0),
+        ],
+      ).createShader(rect);
+    canvas.drawRect(rect, saffronBloom);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HomeAtmosphericBackdropPainter oldDelegate) =>
+      false;
 }
 
 class _FeedSegmentButton extends StatelessWidget {
@@ -648,7 +829,8 @@ class _FeedSegmentButton extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  maxLines: 1,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12.5,
@@ -709,7 +891,7 @@ class _AreaNewsPreviewCard extends StatelessWidget {
                 Flexible(
                   child: Text(
                     tr.primary(areaKhmer, areaEnglish),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 11.5,
@@ -892,7 +1074,7 @@ class _TrackingSummaryCard extends StatelessWidget {
                               report.status.khmerLabel,
                               report.status.englishLabel,
                             ),
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: AppColors.teal,

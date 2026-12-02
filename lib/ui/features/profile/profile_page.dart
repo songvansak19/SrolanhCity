@@ -6,6 +6,8 @@ import '../../core/l10n.dart';
 import '../../core/report_scope.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/bilingual_text.dart';
+import '../../core/widgets/bottom_padding.dart';
+import '../../core/widgets/motion.dart';
 import '../../core/widgets/user_avatar.dart';
 import '../help/help_center_page.dart';
 import '../news/area_news_page.dart';
@@ -88,337 +90,562 @@ class ProfilePage extends StatelessWidget {
     final settings = repo.settings;
     final profile = repo.profile;
     final tr = Bilingual(settings.englishFirst);
+    final topInset = MediaQuery.viewPaddingOf(context).top;
+    final bottomInset = BottomPadding.of(context, minimum: 28);
+    final bannerHeight = 148.0 + topInset;
+    final area = repo.resolvedNewsArea;
+    final areaLabel = CambodiaLocationCatalog.formatSelection(
+      province: area.province,
+      khan: area.khan,
+      sangkat: area.sangkat,
+    );
 
-    return SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Scrollbar(
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: EdgeInsets.only(bottom: bottomInset),
             children: [
-              // Citizen Avatar + Editable Identity Header
-              Center(
-                child: Semantics(
-                  button: true,
-                  label: tr.primary('កែប្រែព័ត៌មានគណនី', 'Edit profile'),
-                  child: InkWell(
-                    onTap: () => _openEditProfile(context),
-                    customBorder: const CircleBorder(),
-                    child: UserAvatar(
-                      profile: profile,
-                      radius: 40,
-                      showEditBadge: true,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Center(
-                child: BilingualText(
-                  bilingual: tr,
-                  khmer: profile.khmerName,
-                  english: profile.maskedPhone.isEmpty
-                      ? profile.englishName
-                      : '${profile.englishName} · ${profile.maskedPhone}',
-                  fontSize: 20,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Center(
-                child: Text(
-                  profile.hasHomeArea
-                      ? tr.primary(
-                          profile.khmerHomeArea,
-                          profile.englishHomeArea,
-                        )
-                      : tr.primary(
-                          'មិនទាន់កំណត់តំបន់រស់នៅ',
-                          'Home area not set',
-                        ),
-                  key: profile.hasHomeArea
-                      ? null
-                      : const Key('profile-empty-area-hint'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.muted,
-                    fontSize: 12,
-                    fontStyle: profile.hasHomeArea
-                        ? FontStyle.normal
-                        : FontStyle.italic,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Center(
-                child: OutlinedButton.icon(
-                  key: const Key('edit-profile-btn'),
-                  onPressed: () => _openEditProfile(context),
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: Text(
-                    tr.paired('កែប្រែព័ត៌មាន', 'Edit profile'),
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(48, 42),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // Citizen Impact Strip
-              Row(
+              // Styled Khmer + JAKI Header Banner overlapping Citizen Avatar
+              Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.bottomCenter,
                 children: [
-                  _ImpactMetricCard(
-                    value: '${repo.myReports.length}',
-                    label: tr.primary('របាយការណ៍ខ្ញុំ', 'My reports'),
-                    color: AppColors.teal,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 44),
+                    child: _ProfileHeaderBanner(height: bannerHeight),
                   ),
-                  const SizedBox(width: 8),
-                  _ImpactMetricCard(
-                    value: '${repo.totalCitizensHelped}',
-                    label: tr.primary('អ្នករងផលប៉ះពាល់', 'Citizens helped'),
-                    color: AppColors.priorityColor(4),
-                  ),
-                  const SizedBox(width: 8),
-                  _ImpactMetricCard(
-                    value: '${repo.myResolvedCount}',
-                    label: tr.primary('ជួសជុលរួច', 'Verified fixes'),
-                    color: AppColors.success,
+                  Positioned(
+                    bottom: 0,
+                    child: Semantics(
+                      button: true,
+                      excludeSemantics: true,
+                      label: tr.primary('កែប្រែព័ត៌មានគណនី', 'Edit profile'),
+                      child: InkWell(
+                        onTap: () => _openEditProfile(context),
+                        customBorder: const CircleBorder(),
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: AppColors.paper,
+                            shape: BoxShape.circle,
+                            boxShadow: AppColors.cardShadow,
+                          ),
+                          child: UserAvatar(
+                            profile: profile,
+                            radius: 42,
+                            showEditBadge: true,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
 
-              // Preferences Card
-              Card(
-                clipBehavior: Clip.antiAlias,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SwitchListTile(
-                      value: settings.englishFirst,
-                      onChanged: (value) {
-                        HapticFeedback.selectionClick();
-                        repo.updateSettings(
-                          settings.copyWith(englishFirst: value),
-                        );
-                      },
-                      secondary: const Icon(
-                        Icons.language,
-                        color: AppColors.teal,
-                      ),
-                      title: Text(
-                        tr.primary(
-                          'ប្រើភាសាអង់គ្លេសជាមុន',
-                          'Use English First',
-                        ),
-                      ),
-                      subtitle: Text(
-                        tr.primary(
-                          'ប្តូរភាសាចម្បងនៃកម្មវិធីភ្លាមៗ',
-                          'Switches primary app language immediately',
-                        ),
-                        style: const TextStyle(fontSize: 12),
+                    Center(
+                      child: BilingualText(
+                        bilingual: tr,
+                        khmer: profile.khmerName,
+                        english: profile.maskedPhone.isEmpty
+                            ? profile.englishName
+                            : '${profile.englishName} · ${profile.maskedPhone}',
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        textAlign: TextAlign.center,
                       ),
                     ),
-                    const Divider(height: 1, color: AppColors.border),
-                    SwitchListTile(
-                      value: settings.notificationsEnabled,
-                      onChanged: (value) {
-                        HapticFeedback.selectionClick();
-                        repo.updateSettings(
-                          settings.copyWith(notificationsEnabled: value),
-                        );
-                      },
-                      secondary: const Icon(
-                        Icons.notifications_outlined,
-                        color: AppColors.teal,
-                      ),
-                      title: Text(
-                        tr.primary('ការជូនដំណឹង', 'Repair Notifications'),
-                      ),
-                    ),
-                    const Divider(height: 1, color: AppColors.border),
-                    SwitchListTile(
-                      value: settings.anonymousByDefault,
-                      onChanged: (value) {
-                        HapticFeedback.selectionClick();
-                        repo.updateSettings(
-                          settings.copyWith(anonymousByDefault: value),
-                        );
-                      },
-                      secondary: const Icon(
-                        Icons.visibility_off_outlined,
-                        color: AppColors.teal,
-                      ),
-                      title: Text(
-                        tr.primary(
-                          'របាយការណ៍អនាមិកជាលំនាំដើម',
-                          'Anonymous Mode by Default',
+                    const SizedBox(height: 6),
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
                         ),
-                      ),
-                    ),
-                    const Divider(height: 1, color: AppColors.border),
-                    SwitchListTile(
-                      key: const Key('assistant-bubble-toggle'),
-                      value: settings.assistantBubbleEnabled,
-                      onChanged: (value) {
-                        HapticFeedback.selectionClick();
-                        repo.updateSettings(
-                          settings.copyWith(assistantBubbleEnabled: value),
-                        );
-                      },
-                      secondary: const Icon(
-                        Icons.support_agent_rounded,
-                        color: AppColors.teal,
-                      ),
-                      title: Text(
-                        tr.primary(
-                          'បង្ហាញប៊ូតុងជំនួយការ AI',
-                          'Show AI Assistant bubble',
+                        decoration: BoxDecoration(
+                          color: profile.hasHomeArea
+                              ? AppColors.tealSoft
+                              : AppColors.mutedSurface,
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                      ),
-                      subtitle: Text(
-                        tr.primary(
-                          'អូសដើម្បីផ្លាស់ទី · សង្កត់ឲ្យយូរដើម្បីលាក់',
-                          'Drag to move · long-press to hide',
-                        ),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Citizen Links Card
-              Card(
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(
-                        Icons.person_outline_rounded,
-                        color: AppColors.teal,
-                      ),
-                      title: Text(
-                        tr.primary(
-                          'ព័ត៌មានផ្ទាល់ខ្លួន',
-                          'Personal Information',
-                        ),
-                      ),
-                      subtitle: Text(
-                        tr.primary(
-                          'ឈ្មោះ លេខទូរស័ព្ទ និងតំបន់រស់នៅ',
-                          'Name, phone number & home district',
-                        ),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _openEditProfile(context),
-                    ),
-                    const Divider(height: 1, color: AppColors.border),
-                    ListTile(
-                      leading: const Icon(
-                        Icons.description_outlined,
-                        color: AppColors.teal,
-                      ),
-                      title: Text(
-                        tr.primary('របាយការណ៍របស់ខ្ញុំ', 'My Reports'),
-                      ),
-                      trailing: Chip(
-                        label: Text(
-                          '${repo.myReports.length}',
-                          style: AppFonts.displayStyle(
-                            fontSize: 12,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                      ),
-                      onTap: () => Navigator.push<void>(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => const MyReportsPage(),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.location_on_outlined,
+                              size: 13.5,
+                              color: profile.hasHomeArea
+                                  ? AppColors.teal
+                                  : AppColors.muted,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                profile.hasHomeArea
+                                    ? tr.primary(
+                                        profile.khmerHomeArea,
+                                        profile.englishHomeArea,
+                                      )
+                                    : tr.primary(
+                                        'មិនទាន់កំណត់តំបន់រស់នៅ',
+                                        'Home area not set',
+                                      ),
+                                key: profile.hasHomeArea
+                                    ? null
+                                    : const Key('profile-empty-area-hint'),
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: profile.hasHomeArea
+                                      ? AppColors.tealDark
+                                      : AppColors.muted,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  fontStyle: profile.hasHomeArea
+                                      ? FontStyle.normal
+                                      : FontStyle.italic,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    const Divider(height: 1, color: AppColors.border),
-                    Builder(
-                      builder: (context) {
-                        final area = repo.resolvedNewsArea;
-                        final areaLabel =
-                            CambodiaLocationCatalog.formatSelection(
-                              province: area.province,
-                              khan: area.khan,
-                              sangkat: area.sangkat,
-                            );
-                        return ListTile(
-                          leading: const Icon(
-                            Icons.newspaper_outlined,
-                            color: AppColors.teal,
-                          ),
-                          title: Text(tr.primary('ព័ត៌មានតំបន់', 'Area News')),
-                          subtitle: Text(
-                            tr.primary(areaLabel.khmer, areaLabel.english),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.push<void>(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) => const AreaNewsPage(),
+                    const SizedBox(height: 12),
+                    Center(
+                      child: PressableScale(
+                        pressedScale: 0.97,
+                        duration: AppMotion.press,
+                        child: OutlinedButton.icon(
+                          key: const Key('edit-profile-btn'),
+                          onPressed: () => _openEditProfile(context),
+                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          label: Text(
+                            tr.paired('កែប្រែព័ត៌មាន', 'Edit profile'),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        );
-                      },
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: AppColors.tealDark,
+                            side: const BorderSide(color: AppColors.teal),
+                            minimumSize: const Size(48, 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 10,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    const Divider(height: 1, color: AppColors.border),
-                    ListTile(
-                      leading: const Icon(
-                        Icons.privacy_tip_outlined,
-                        color: AppColors.teal,
+                    const SizedBox(height: 18),
+
+                    // Unified Floating Citizen Impact Card
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 14,
                       ),
-                      title: Text(
-                        tr.primary(
-                          'ឯកជនភាព និងសុវត្ថិភាព',
-                          'Privacy & Security',
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: AppColors.border),
+                        boxShadow: AppColors.cardShadow,
+                      ),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          children: [
+                            _ImpactMetricColumn(
+                              icon: Icons.assignment_outlined,
+                              value: '${repo.myReports.length}',
+                              label: tr.primary(
+                                'របាយការណ៍ខ្ញុំ',
+                                'My reports',
+                              ),
+                              color: AppColors.teal,
+                              badgeColor: AppColors.tealSoft,
+                            ),
+                            const VerticalDivider(
+                              width: 1,
+                              thickness: 1,
+                              indent: 6,
+                              endIndent: 6,
+                              color: AppColors.border,
+                            ),
+                            _ImpactMetricColumn(
+                              icon: Icons.groups_outlined,
+                              value: '${repo.totalCitizensHelped}',
+                              label: tr.primary(
+                                'អ្នករងផលប៉ះពាល់',
+                                'Citizens helped',
+                              ),
+                              color: const Color(0xFFB35300),
+                              badgeColor: AppColors.saffronSoft,
+                            ),
+                            const VerticalDivider(
+                              width: 1,
+                              thickness: 1,
+                              indent: 6,
+                              endIndent: 6,
+                              color: AppColors.border,
+                            ),
+                            _ImpactMetricColumn(
+                              icon: Icons.verified_outlined,
+                              value: '${repo.myResolvedCount}',
+                              label: tr.primary(
+                                'ជួសជុលរួច',
+                                'Verified fixes',
+                              ),
+                              color: AppColors.success,
+                              badgeColor: AppColors.successSoft,
+                            ),
+                          ],
                         ),
                       ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _showPrivacyDialog(context, tr),
                     ),
-                    const Divider(height: 1, color: AppColors.border),
-                    ListTile(
-                      key: const Key('open-help-center-tile'),
-                      leading: const Icon(
-                        Icons.support_agent_rounded,
-                        color: AppColors.teal,
+                    const SizedBox(height: 22),
+
+                    // Section 1: My Activity
+                    _SectionHeader(
+                      title: tr.paired('សកម្មភាពរបស់ខ្ញុំ', 'My Activity'),
+                    ),
+                    const SizedBox(height: 8),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          ListTile(
+                            minVerticalPadding: 10,
+                            leading: const _RowIconBadge(
+                              icon: Icons.description_outlined,
+                              color: AppColors.teal,
+                              backgroundColor: AppColors.tealSoft,
+                            ),
+                            title: Text(
+                              tr.primary('របាយការណ៍របស់ខ្ញុំ', 'My Reports'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.tealSoft,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    '${repo.myReports.length}',
+                                    style: AppFonts.displayStyle(
+                                      fontSize: 12,
+                                      color: AppColors.tealDark,
+                                    ).copyWith(
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.chevron_right,
+                                  color: AppColors.muted,
+                                ),
+                              ],
+                            ),
+                            onTap: () => Navigator.push<void>(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => const MyReportsPage(),
+                              ),
+                            ),
+                          ),
+                          const Divider(height: 1, color: AppColors.border),
+                          ListTile(
+                            minVerticalPadding: 10,
+                            leading: const _RowIconBadge(
+                              icon: Icons.newspaper_outlined,
+                              color: AppColors.teal,
+                              backgroundColor: AppColors.tealSoft,
+                            ),
+                            title: Text(
+                              tr.primary('ព័ត៌មានតំបន់', 'Area News'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                            subtitle: Text(
+                              tr.primary(areaLabel.khmer, areaLabel.english),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            trailing: const Icon(
+                              Icons.chevron_right,
+                              color: AppColors.muted,
+                            ),
+                            onTap: () => Navigator.push<void>(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => const AreaNewsPage(),
+                              ),
+                            ),
+                          ),
+                          const Divider(height: 1, color: AppColors.border),
+                          ListTile(
+                            minVerticalPadding: 10,
+                            leading: const _RowIconBadge(
+                              icon: Icons.person_outline_rounded,
+                              color: AppColors.teal,
+                              backgroundColor: AppColors.tealSoft,
+                            ),
+                            title: Text(
+                              tr.primary(
+                                'ព័ត៌មានផ្ទាល់ខ្លួន',
+                                'Personal Information',
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                            subtitle: Text(
+                              tr.primary(
+                                'ឈ្មោះ លេខទូរស័ព្ទ និងតំបន់រស់នៅ',
+                                'Name, phone number & home district',
+                              ),
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            trailing: const Icon(
+                              Icons.chevron_right,
+                              color: AppColors.muted,
+                            ),
+                            onTap: () => _openEditProfile(context),
+                          ),
+                        ],
                       ),
-                      title: Text(
-                        tr.primary(
-                          'មជ្ឈមណ្ឌលជំនួយ និង 1190',
-                          'Help Center & Hotline 1190',
-                        ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Section 2: App Preferences
+                    _SectionHeader(
+                      title: tr.paired(
+                        'ការកំណត់កម្មវិធី',
+                        'App Preferences',
                       ),
-                      subtitle: Text(
-                        tr.primary(
-                          'ជំនួយការ AI · សំណួរញឹកញាប់ · 1190 / 1298',
-                          'AI Assistant · FAQs · Hotlines 1190 / 1298',
-                        ),
-                        style: const TextStyle(fontSize: 12),
+                    ),
+                    const SizedBox(height: 8),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          SwitchListTile(
+                            value: settings.englishFirst,
+                            onChanged: (value) {
+                              HapticFeedback.selectionClick();
+                              repo.updateSettings(
+                                settings.copyWith(englishFirst: value),
+                              );
+                            },
+                            secondary: const _RowIconBadge(
+                              icon: Icons.language,
+                              color: AppColors.teal,
+                              backgroundColor: AppColors.tealSoft,
+                            ),
+                            title: Text(
+                              tr.primary(
+                                'ប្រើភាសាអង់គ្លេសជាមុន',
+                                'Use English First',
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                            subtitle: Text(
+                              tr.primary(
+                                'ប្តូរភាសាចម្បងនៃកម្មវិធីភ្លាមៗ',
+                                'Switches primary app language immediately',
+                              ),
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                          const Divider(height: 1, color: AppColors.border),
+                          SwitchListTile(
+                            value: settings.notificationsEnabled,
+                            onChanged: (value) {
+                              HapticFeedback.selectionClick();
+                              repo.updateSettings(
+                                settings.copyWith(notificationsEnabled: value),
+                              );
+                            },
+                            secondary: const _RowIconBadge(
+                              icon: Icons.notifications_outlined,
+                              color: AppColors.teal,
+                              backgroundColor: AppColors.tealSoft,
+                            ),
+                            title: Text(
+                              tr.primary('ការជូនដំណឹង', 'Repair Notifications'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                          ),
+                          const Divider(height: 1, color: AppColors.border),
+                          SwitchListTile(
+                            value: settings.anonymousByDefault,
+                            onChanged: (value) {
+                              HapticFeedback.selectionClick();
+                              repo.updateSettings(
+                                settings.copyWith(anonymousByDefault: value),
+                              );
+                            },
+                            secondary: const _RowIconBadge(
+                              icon: Icons.visibility_off_outlined,
+                              color: AppColors.teal,
+                              backgroundColor: AppColors.tealSoft,
+                            ),
+                            title: Text(
+                              tr.primary(
+                                'របាយការណ៍អនាមិកជាលំនាំដើម',
+                                'Anonymous Mode by Default',
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                          ),
+                          const Divider(height: 1, color: AppColors.border),
+                          SwitchListTile(
+                            key: const Key('assistant-bubble-toggle'),
+                            value: settings.assistantBubbleEnabled,
+                            onChanged: (value) {
+                              HapticFeedback.selectionClick();
+                              repo.updateSettings(
+                                settings.copyWith(
+                                  assistantBubbleEnabled: value,
+                                ),
+                              );
+                            },
+                            secondary: const _RowIconBadge(
+                              icon: Icons.support_agent_rounded,
+                              color: AppColors.teal,
+                              backgroundColor: AppColors.tealSoft,
+                            ),
+                            title: Text(
+                              tr.primary(
+                                'បង្ហាញប៊ូតុងជំនួយការ AI',
+                                'Show AI Assistant bubble',
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                            subtitle: Text(
+                              tr.primary(
+                                'អូសដើម្បីផ្លាស់ទី · សង្កត់ឲ្យយូរដើម្បីលាក់',
+                                'Drag to move · long-press to hide',
+                              ),
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                        ],
                       ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _openHelpCenter(context),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Section 3: Privacy & Support
+                    _SectionHeader(
+                      title: tr.paired(
+                        'ឯកជនភាព និងជំនួយ',
+                        'Privacy & Support',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          ListTile(
+                            minVerticalPadding: 10,
+                            leading: const _RowIconBadge(
+                              icon: Icons.privacy_tip_outlined,
+                              color: AppColors.teal,
+                              backgroundColor: AppColors.tealSoft,
+                            ),
+                            title: Text(
+                              tr.primary(
+                                'ឯកជនភាព និងសុវត្ថិភាព',
+                                'Privacy & Security',
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                            trailing: const Icon(
+                              Icons.chevron_right,
+                              color: AppColors.muted,
+                            ),
+                            onTap: () => _showPrivacyDialog(context, tr),
+                          ),
+                          const Divider(height: 1, color: AppColors.border),
+                          ListTile(
+                            key: const Key('open-help-center-tile'),
+                            minVerticalPadding: 10,
+                            leading: const _RowIconBadge(
+                              icon: Icons.emergency_outlined,
+                              color: Color(0xFFB35300),
+                              backgroundColor: AppColors.saffronSoft,
+                            ),
+                            title: Text(
+                              tr.primary(
+                                'មជ្ឈមណ្ឌលជំនួយ និង 1190',
+                                'Help Center & Hotline 1190',
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                            subtitle: Text(
+                              tr.primary(
+                                'ជំនួយការ AI · សំណួរញឹកញាប់ · 1190 / 1298',
+                                'AI Assistant · FAQs · Hotlines 1190 / 1298',
+                              ),
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            trailing: const Icon(
+                              Icons.chevron_right,
+                              color: AppColors.muted,
+                            ),
+                            onTap: () => _openHelpCenter(context),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -431,43 +658,176 @@ class ProfilePage extends StatelessWidget {
   }
 }
 
-class _ImpactMetricCard extends StatelessWidget {
-  const _ImpactMetricCard({
+class _ProfileHeaderBanner extends StatelessWidget {
+  const _ProfileHeaderBanner({required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipPath(
+      clipper: const _CurvedBannerClipper(),
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              'assets/banners/profile_header_khmer.jpg',
+              fit: BoxFit.cover,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => const DecoratedBox(
+                decoration: BoxDecoration(gradient: AppColors.heroGradient),
+              ),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    AppColors.tealDark.withValues(alpha: 0.36),
+                    AppColors.teal.withValues(alpha: 0.14),
+                    AppColors.tealDark.withValues(alpha: 0.32),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CurvedBannerClipper extends CustomClipper<Path> {
+  const _CurvedBannerClipper();
+
+  @override
+  Path getClip(Size size) {
+    const curveDepth = 26.0;
+    return Path()
+      ..lineTo(0, size.height - curveDepth)
+      ..quadraticBezierTo(
+        size.width * 0.5,
+        size.height + curveDepth * 0.6,
+        size.width,
+        size.height - curveDepth,
+      )
+      ..lineTo(size.width, 0)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant _CurvedBannerClipper oldClipper) => false;
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: Text(
+          title,
+          style: const TextStyle(
+            color: AppColors.ink,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RowIconBadge extends StatelessWidget {
+  const _RowIconBadge({
+    required this.icon,
+    required this.color,
+    required this.backgroundColor,
+  });
+
+  final IconData icon;
+  final Color color;
+  final Color backgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Icon(icon, size: 19, color: color),
+    );
+  }
+}
+
+class _ImpactMetricColumn extends StatelessWidget {
+  const _ImpactMetricColumn({
+    required this.icon,
     required this.value,
     required this.label,
     required this.color,
+    required this.badgeColor,
   });
 
+  final IconData icon;
   final String value;
   final String label;
   final Color color;
+  final Color badgeColor;
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.border),
-          boxShadow: AppColors.cardShadow,
-        ),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: AppFonts.displayStyle(fontSize: 19, color: color),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
-            ),
-          ],
+      child: MergeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: badgeColor,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 15, color: color),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                value,
+                style: AppFonts.displayStyle(
+                  fontSize: 19,
+                  color: color,
+                ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 10.8,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.muted,
+                  height: 1.25,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
