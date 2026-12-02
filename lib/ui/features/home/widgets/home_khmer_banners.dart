@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,10 +12,13 @@ class _KhmerBannerItem {
     required this.keyValue,
     required this.eyebrowKhmer,
     required this.eyebrowEnglish,
+    required this.eyebrowIcon,
     required this.titleKhmer,
     required this.titleEnglish,
     required this.subtitleKhmer,
     required this.subtitleEnglish,
+    required this.ctaKhmer,
+    required this.ctaEnglish,
     required this.assetPath,
     required this.backdropColor,
     required this.eyebrowColor,
@@ -24,10 +29,13 @@ class _KhmerBannerItem {
   final String keyValue;
   final String eyebrowKhmer;
   final String eyebrowEnglish;
+  final IconData eyebrowIcon;
   final String titleKhmer;
   final String titleEnglish;
   final String subtitleKhmer;
   final String subtitleEnglish;
+  final String ctaKhmer;
+  final String ctaEnglish;
   final String assetPath;
   final Color backdropColor;
   final Color eyebrowColor;
@@ -35,8 +43,8 @@ class _KhmerBannerItem {
   final VoidCallback onTap;
 }
 
-/// Swipeable 4-slide Khmer + JAKI editorial promo banner carousel placed
-/// directly below the Home Hero Report Card.
+/// Full-bleed swipeable 4-slide Khmer + JAKI editorial promo banner carousel
+/// placed directly below the Home Hero Report Card.
 class HomePromoBannerCarousel extends StatefulWidget {
   const HomePromoBannerCarousel({
     super.key,
@@ -60,7 +68,7 @@ class HomePromoBannerCarousel extends StatefulWidget {
 
 class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
   PageController? _controller;
-  double _activeViewportFraction = 0.92;
+  double _activeViewportFraction = 0.88;
   int _currentPage = 0;
 
   @override
@@ -89,10 +97,13 @@ class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
       keyValue: 'home-banner-newbie',
       eyebrowKhmer: 'គួរសាកល្បង',
       eyebrowEnglish: 'Must-Try',
+      eyebrowIcon: Icons.auto_awesome_rounded,
       titleKhmer: 'អ្នកប្រើថ្មីក្នុង SrolanhCity',
       titleEnglish: 'New to SrolanhCity',
       subtitleKhmer: 'ថតរូប និងរាយការណ៍បញ្ហាក្នុង ៣០ វិនាទី',
       subtitleEnglish: 'Snap a photo & report in 30s',
+      ctaKhmer: 'រាយការណ៍ឥឡូវ',
+      ctaEnglish: 'Report now',
       assetPath: 'assets/banners/banner_newbie_khmer.jpg',
       backdropColor: const Color(0xFFDFF4EE),
       eyebrowColor: AppColors.teal,
@@ -103,10 +114,13 @@ class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
       keyValue: 'home-banner-explore',
       eyebrowKhmer: 'មគ្គុទ្ទេសក៍',
       eyebrowEnglish: 'Guide',
+      eyebrowIcon: Icons.explore_outlined,
       titleKhmer: 'រុករកផែនទីកម្ពុជា',
       titleEnglish: 'Explore Cambodia Map',
       subtitleKhmer: 'តាមដានរបាយការណ៍ផ្ទាល់ជុំវិញតំបន់អ្នក',
       subtitleEnglish: 'Live civic reports & status near you',
+      ctaKhmer: 'បើកផែនទី',
+      ctaEnglish: 'Open map',
       assetPath: 'assets/banners/banner_explore_cambodia.jpg',
       backdropColor: const Color(0xFFFCEBD0),
       eyebrowColor: const Color(0xFF9A5B00),
@@ -117,10 +131,13 @@ class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
       keyValue: 'home-banner-rainy',
       eyebrowKhmer: 'រដូវវស្សា',
       eyebrowEnglish: 'Seasonal',
+      eyebrowIcon: Icons.water_drop_outlined,
       titleKhmer: 'រដូវវស្សា និងទីក្រុងស្អាត',
       titleEnglish: 'Rainy Season & Clean City',
       subtitleKhmer: 'ព័ត៌មានលិចទឹក និងដំណឹងសហគមន៍ថ្មីៗ',
       subtitleEnglish: 'Flood alerts & neighborhood updates',
+      ctaKhmer: 'មើលព័ត៌មាន',
+      ctaEnglish: 'Area updates',
       assetPath: 'assets/banners/banner_rainy_clean_city.jpg',
       backdropColor: const Color(0xFFDDF0F2),
       eyebrowColor: AppColors.tealDark,
@@ -131,10 +148,13 @@ class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
       keyValue: 'home-banner-hotlines',
       eyebrowKhmer: 'សេវាបន្ទាន់ 24/7',
       eyebrowEnglish: '24/7 Hotlines',
+      eyebrowIcon: Icons.local_police_outlined,
       titleKhmer: 'លេខបន្ទាន់ និងសេវាសាធារណៈ',
       titleEnglish: 'Emergency & Utility Hotlines',
       subtitleKhmer: 'SOS 117 · 118 · 119 · EDC 1298 · 1190',
       subtitleEnglish: 'SOS 117 · 118 · 119 · EDC 1298 · 1190',
+      ctaKhmer: 'បើក SOS',
+      ctaEnglish: 'Open SOS',
       assetPath: 'assets/banners/banner_hotlines_khmer.jpg',
       backdropColor: const Color(0xFFFDECE8),
       eyebrowColor: AppColors.danger,
@@ -163,22 +183,23 @@ class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
     final items = _buildItems();
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final cardHeight = (148.0 + ((textScale - 1.0).clamp(0.0, 1.2) * 84.0));
+    final cardHeight = 158.0 + ((textScale - 1.0).clamp(0.0, 2.0) * 105.0);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final viewportFraction = constraints.maxWidth >= 600 ? 0.68 : 0.92;
+        final viewportFraction = constraints.maxWidth >= 600 ? 0.64 : 0.88;
         final controller = _ensureController(viewportFraction);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              height: cardHeight,
+              height: cardHeight + 12,
               child: PageView.builder(
                 key: const Key('home-banner-pageview'),
                 controller: controller,
-                padEnds: false,
+                padEnds: true,
+                clipBehavior: Clip.none,
                 itemCount: items.length,
                 onPageChanged: (index) {
                   if (_currentPage == index) return;
@@ -188,7 +209,7 @@ class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
                   final item = items[index];
                   return AnimatedBuilder(
                     animation: controller,
-                    builder: (context, child) {
+                    builder: (context, _) {
                       double page = _currentPage.toDouble();
                       if (controller.hasClients &&
                           controller.position.haveDimensions) {
@@ -198,27 +219,31 @@ class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
                       final absDelta = signedDelta.abs();
                       final scale = reduceMotion
                           ? 1.0
-                          : 1.0 - (absDelta * 0.04);
+                          : 1.0 - (absDelta * 0.07);
+                      final translateY = reduceMotion ? 0.0 : absDelta * 4.0;
                       final opacity = reduceMotion
                           ? 1.0
-                          : 1.0 - (absDelta * 0.14);
-                      final parallaxX = reduceMotion ? 0.0 : signedDelta * 12.0;
+                          : 1.0 - (absDelta * 0.18);
+                      final parallaxX = reduceMotion ? 0.0 : signedDelta * 14.0;
 
                       return Padding(
-                        padding: EdgeInsets.only(
-                          right: index == items.length - 1 ? 0 : 12,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 6,
                         ),
                         child: Opacity(
-                          opacity: opacity.clamp(0.86, 1.0),
-                          child: Transform.scale(
-                            scale: scale,
-                            alignment: Alignment.centerLeft,
-                            child: ExcludeSemantics(
-                              excluding: index != _currentPage,
-                              child: _BannerSplitCard(
-                                item: item,
-                                tr: widget.tr,
-                                parallaxX: parallaxX,
+                          opacity: opacity.clamp(0.82, 1.0),
+                          child: Transform.translate(
+                            offset: Offset(0, translateY),
+                            child: Transform.scale(
+                              scale: scale,
+                              child: ExcludeSemantics(
+                                excluding: index != _currentPage,
+                                child: _BannerSplitCard(
+                                  item: item,
+                                  tr: widget.tr,
+                                  parallaxX: parallaxX,
+                                ),
                               ),
                             ),
                           ),
@@ -229,22 +254,35 @@ class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
                 },
               ),
             ),
-            const SizedBox(height: 2),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < items.length; i++)
-                  _BannerDotIndicator(
-                    key: Key('home-banner-dot-$i'),
-                    active: i == _currentPage,
-                    reduceMotion: reduceMotion,
-                    label: widget.tr.primary(
-                      'ផ្ទាំង ${i + 1} នៃ ${items.length}',
-                      'Banner ${i + 1} of ${items.length}',
-                    ),
-                    onTap: () => _jumpOrAnimateTo(i, reduceMotion),
-                  ),
-              ],
+            Center(
+              child: AnimatedBuilder(
+                animation: controller,
+                builder: (context, _) {
+                  double page = _currentPage.toDouble();
+                  if (controller.hasClients &&
+                      controller.position.haveDimensions) {
+                    page = controller.page ?? _currentPage.toDouble();
+                  }
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < items.length; i++)
+                        _BannerPillDot(
+                          key: Key('home-banner-dot-$i'),
+                          activeProgress: reduceMotion
+                              ? (i == _currentPage ? 1.0 : 0.0)
+                              : (1.0 - (page - i).abs()).clamp(0.0, 1.0),
+                          selected: i == _currentPage,
+                          label: widget.tr.primary(
+                            'ផ្ទាំង ${i + 1} នៃ ${items.length}',
+                            'Banner ${i + 1} of ${items.length}',
+                          ),
+                          onTap: () => _jumpOrAnimateTo(i, reduceMotion),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
           ],
         );
@@ -266,30 +304,39 @@ class _BannerSplitCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primaryEyebrow = tr.primary(item.eyebrowKhmer, item.eyebrowEnglish);
     final primaryTitle = tr.primary(item.titleKhmer, item.titleEnglish);
     final primarySubtitle = tr.primary(
       item.subtitleKhmer,
       item.subtitleEnglish,
     );
-    final primaryEyebrow = tr.primary(item.eyebrowKhmer, item.eyebrowEnglish);
+    final primaryCta = tr.primary(item.ctaKhmer, item.ctaEnglish);
 
     return Semantics(
       button: true,
       excludeSemantics: true,
-      label: '$primaryEyebrow. $primaryTitle. $primarySubtitle',
+      label: '$primaryEyebrow. $primaryTitle. $primarySubtitle. $primaryCta',
       child: PressableScale(
         pressedScale: 0.98,
         duration: AppMotion.press,
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            boxShadow: AppColors.cardShadow,
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x140E2A26),
+                blurRadius: 16,
+                offset: Offset(0, 6),
+              ),
+            ],
           ),
           child: Material(
             color: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(24),
-              side: const BorderSide(color: AppColors.border),
+              side: BorderSide(
+                color: item.eyebrowColor.withValues(alpha: 0.16),
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -302,85 +349,166 @@ class _BannerSplitCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
-                    flex: 36,
+                    flex: 38,
                     child: ColoredBox(
                       color: item.backdropColor,
-                      child: ClipRect(
-                        child: Transform.translate(
-                          offset: Offset(parallaxX, 0),
-                          child: Transform.scale(
-                            scale: 1.06,
-                            child: Image.asset(
-                              item.assetPath,
-                              fit: BoxFit.cover,
-                              excludeFromSemantics: true,
-                              errorBuilder: (_, _, _) => Center(
-                                child: Icon(
-                                  item.fallbackIcon,
-                                  size: 40,
-                                  color: item.eyebrowColor,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ClipRect(
+                            child: Transform.translate(
+                              offset: Offset(parallaxX, 0),
+                              child: Transform.scale(
+                                scale: 1.06,
+                                child: Image.asset(
+                                  item.assetPath,
+                                  fit: BoxFit.cover,
+                                  excludeFromSemantics: true,
+                                  errorBuilder: (_, _, _) => Center(
+                                    child: Icon(
+                                      item.fallbackIcon,
+                                      size: 40,
+                                      color: item.eyebrowColor,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
+                          Positioned(
+                            top: 0,
+                            bottom: 0,
+                            right: 0,
+                            width: 12,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                    colors: [
+                                      Colors.white.withValues(alpha: 0.0),
+                                      Colors.white.withValues(alpha: 0.85),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                   Expanded(
-                    flex: 64,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(13, 10, 12, 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
+                    flex: 62,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Colors.white,
+                            item.backdropColor.withValues(alpha: 0.26),
+                          ],
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 14, 11),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: item.eyebrowColor.withValues(
+                                      alpha: 0.11,
+                                    ),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        item.eyebrowIcon,
+                                        size: 11,
+                                        color: item.eyebrowColor,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          primaryEyebrow,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: item.eyebrowColor,
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 0.15,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  primaryTitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.ink,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.24,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  primarySubtitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.muted,
+                                    fontSize: 11.2,
+                                    fontWeight: FontWeight.w500,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ],
                             ),
-                            decoration: BoxDecoration(
-                              color: item.eyebrowColor.withValues(alpha: 0.11),
-                              borderRadius: BorderRadius.circular(999),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    primaryCta,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: item.eyebrowColor,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 13,
+                                  color: item.eyebrowColor,
+                                ),
+                              ],
                             ),
-                            child: Text(
-                              primaryEyebrow,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: item.eyebrowColor,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.15,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            primaryTitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.ink,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              height: 1.25,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            primarySubtitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.muted,
-                              fontSize: 11.2,
-                              fontWeight: FontWeight.w500,
-                              height: 1.3,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -394,40 +522,45 @@ class _BannerSplitCard extends StatelessWidget {
   }
 }
 
-class _BannerDotIndicator extends StatelessWidget {
-  const _BannerDotIndicator({
+class _BannerPillDot extends StatelessWidget {
+  const _BannerPillDot({
     super.key,
-    required this.active,
-    required this.reduceMotion,
+    required this.activeProgress,
+    required this.selected,
     required this.label,
     required this.onTap,
   });
 
-  final bool active;
-  final bool reduceMotion;
+  final double activeProgress;
+  final bool selected;
   final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final width = lerpDouble(7.0, 26.0, activeProgress)!;
+    final color = Color.lerp(
+      const Color(0xFF8C867B),
+      AppColors.teal,
+      activeProgress,
+    )!;
+
     return Semantics(
       button: true,
-      selected: active,
+      selected: selected,
       excludeSemantics: true,
       label: label,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
+        customBorder: const StadiumBorder(),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           child: Center(
-            child: AnimatedContainer(
-              duration: reduceMotion ? Duration.zero : AppMotion.fast,
-              curve: AppMotion.easeInOut,
-              width: active ? 24 : 7,
+            child: Container(
+              width: width,
               height: 7,
               decoration: BoxDecoration(
-                color: active ? AppColors.teal : const Color(0xFF8C867B),
+                color: color,
                 borderRadius: BorderRadius.circular(999),
               ),
             ),

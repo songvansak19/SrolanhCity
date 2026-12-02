@@ -95,12 +95,17 @@ class _HomePageState extends State<HomePage> {
             },
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+              padding: const EdgeInsets.fromLTRB(0, 12, 0, 28),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Greeting Header synced with live UserProfile (Screen 1.2)
-                  Row(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Greeting Header synced with live UserProfile (Screen 1.2)
+                        Row(
                     children: [
                       Expanded(
                         child: BilingualText(
@@ -136,57 +141,62 @@ class _HomePageState extends State<HomePage> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  InkWell(
-                    onTap: profile.hasHomeArea
-                        ? widget.onOpenMap
-                        : () => Navigator.push<void>(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) => const EditProfilePage(),
-                            ),
-                          ),
-                    borderRadius: BorderRadius.circular(10),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.location_on_outlined,
-                              size: 15,
-                              color: AppColors.teal,
-                            ),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: Text(
-                                profile.hasHomeArea
-                                    ? tr.paired(
-                                        profile.khmerHomeArea,
-                                        profile.englishHomeArea,
-                                      )
-                                    : tr.paired(
-                                        'កំណត់តំបន់រស់នៅ',
-                                        'Set your home area',
-                                      ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: AppColors.muted,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  fontStyle: profile.hasHomeArea
-                                      ? FontStyle.normal
-                                      : FontStyle.italic,
-                                ),
+                  Semantics(
+                    button: true,
+                    child: InkWell(
+                      onTap: profile.hasHomeArea
+                          ? widget.onOpenMap
+                          : () => Navigator.push<void>(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => const EditProfilePage(),
                               ),
                             ),
-                            const Icon(
-                              Icons.chevron_right,
-                              size: 16,
-                              color: AppColors.muted,
-                            ),
-                          ],
+                      borderRadius: BorderRadius.circular(10),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.location_on_outlined,
+                                size: 15,
+                                color: AppColors.teal,
+                              ),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  profile.hasHomeArea
+                                      ? tr.paired(
+                                          profile.khmerHomeArea,
+                                          profile.englishHomeArea,
+                                        )
+                                      : tr.paired(
+                                          'កំណត់តំបន់រស់នៅ',
+                                          'Set your home area',
+                                        ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.muted,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    fontStyle: profile.hasHomeArea
+                                        ? FontStyle.normal
+                                        : FontStyle.italic,
+                                  ),
+                                ),
+                              ),
+                              const ExcludeSemantics(
+                                child: Icon(
+                                  Icons.chevron_right,
+                                  size: 16,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -260,9 +270,12 @@ class _HomePageState extends State<HomePage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
 
-                  // 4-Slide Khmer + JAKI Promo Banner Carousel
+                  // Full-bleed 4-Slide Khmer + JAKI Promo Banner Carousel
                   HomePromoBannerCarousel(
                     tr: tr,
                     onReport: widget.onReport,
@@ -275,9 +288,14 @@ class _HomePageState extends State<HomePage> {
                     ),
                     onOpenHotlines: () => _openHotlinesAssistant(context, tr),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 2),
 
-                  // Tracking & Area News Section Header
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Tracking & Area News Section Header
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -474,49 +492,48 @@ class _HomePageState extends State<HomePage> {
                             key: const ValueKey(_HomeFeedSection.areaNews),
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Row(
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                alignment: WrapAlignment.spaceBetween,
                                 children: [
-                                  Flexible(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 11,
-                                        vertical: 5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.tealSoft,
-                                        borderRadius: BorderRadius.circular(
-                                          999,
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 11,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.tealSoft,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.location_city_rounded,
+                                          size: 13,
+                                          color: AppColors.teal,
                                         ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(
-                                            Icons.location_city_rounded,
-                                            size: 13,
-                                            color: AppColors.teal,
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Flexible(
-                                            child: Text(
-                                              tr.primary(
-                                                newsAreaLabel.khmer,
-                                                newsAreaLabel.english,
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                color: AppColors.tealDark,
-                                              ),
+                                        const SizedBox(width: 5),
+                                        Flexible(
+                                          child: Text(
+                                            tr.primary(
+                                              newsAreaLabel.khmer,
+                                              newsAreaLabel.english,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.tealDark,
                                             ),
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
                                   TextButton(
                                     key: const Key('open-area-news-btn'),
                                     onPressed: () => Navigator.push<void>(
@@ -530,7 +547,7 @@ class _HomePageState extends State<HomePage> {
                                         horizontal: 10,
                                         vertical: 8,
                                       ),
-                                      minimumSize: const Size(48, 44),
+                                      minimumSize: const Size(48, 48),
                                     ),
                                     child: Text(
                                       tr.primary(
@@ -581,6 +598,9 @@ class _HomePageState extends State<HomePage> {
                             ],
                           ),
                   ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -614,7 +634,7 @@ class _FeedSegmentButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(13),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -743,14 +763,16 @@ class _TrackingSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stage = report.status.stageNumber;
-    return MergeSemantics(
-      child: PressableScale(
-        pressedScale: 0.985,
-        duration: AppMotion.press,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          child: Container(
+    return Semantics(
+      button: true,
+      child: MergeSemantics(
+        child: PressableScale(
+          pressedScale: 0.985,
+          duration: AppMotion.press,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(24),
+            child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: Colors.white,
@@ -778,22 +800,22 @@ class _TrackingSummaryCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    BilingualText(
+                      bilingual: tr,
+                      khmer: report.khmerTitle,
+                      english:
+                          '${report.englishTitle} · ${report.englishLocation.split('·').first.trim()}',
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(
-                          child: BilingualText(
-                            bilingual: tr,
-                            khmer: report.khmerTitle,
-                            english:
-                                '${report.englishTitle} · ${report.englishLocation.split('·').first.trim()}',
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            maxLines: 1,
-                          ),
-                        ),
-                        if (showMineBadge) ...[
-                          const SizedBox(width: 6),
+                        if (showMineBadge)
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 7,
@@ -812,15 +834,11 @@ class _TrackingSummaryCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                        ],
-                        if (report.syncStatus != SyncStatus.synced) ...[
-                          const SizedBox(width: 5),
+                        if (report.syncStatus != SyncStatus.synced)
                           SyncStatusBadge(
                             status: report.syncStatus,
                             bilingual: tr,
                           ),
-                        ],
-                        const SizedBox(width: 6),
                         PriorityBadge(
                           breakdown: report.priority,
                           bilingual: tr,
@@ -845,9 +863,9 @@ class _TrackingSummaryCard extends StatelessWidget {
                                       ? (i == stage &&
                                                 report.status ==
                                                     ReportStatus.crewDispatched
-                                            ? AppColors.saffron
+                                            ? const Color(0xFFB36B00)
                                             : AppColors.teal)
-                                      : AppColors.border,
+                                      : const Color(0xFF8C867B),
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                               ),
@@ -901,6 +919,7 @@ class _TrackingSummaryCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
       ),
     );

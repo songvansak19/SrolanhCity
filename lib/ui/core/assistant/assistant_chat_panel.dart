@@ -195,7 +195,7 @@ class _AssistantPanelContent extends StatelessWidget {
                 width: 38,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.border,
+                  color: const Color(0xFF8C867B),
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),
@@ -318,7 +318,7 @@ class _AssistantPanelContent extends StatelessWidget {
                         Flexible(
                           child: Text(
                             tr.primary('សន្ទនាថ្មី', 'New chat'),
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -342,7 +342,7 @@ class _AssistantPanelContent extends StatelessWidget {
                               'មជ្ឈមណ្ឌលជំនួយ និង 1190',
                               'Help Center & hotlines',
                             ),
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -363,7 +363,7 @@ class _AssistantPanelContent extends StatelessWidget {
                         Flexible(
                           child: Text(
                             tr.primary('លាក់ប៊ូតុងជំនួយការ', 'Hide bubble'),
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -508,12 +508,18 @@ class _AssistantSosHotlinesBar extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 14),
-            child: Text(
-              tr.primary('SOS & លេខបន្ទាន់កម្ពុជា', 'SOS & Cambodia Hotlines'),
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: AppColors.muted,
+            child: Semantics(
+              header: true,
+              child: Text(
+                tr.primary(
+                  'SOS & លេខបន្ទាន់កម្ពុជា',
+                  'SOS & Cambodia Hotlines',
+                ),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.muted,
+                ),
               ),
             ),
           ),
