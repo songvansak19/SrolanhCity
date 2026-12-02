@@ -10,6 +10,7 @@ import 'package:srolanhcity/data/services/civic_backend_api_service.dart';
 import 'package:srolanhcity/data/services/local_storage_service.dart';
 import 'package:srolanhcity/domain/models/report_models.dart';
 import 'package:srolanhcity/ui/core/widgets/platform_image.dart';
+import 'package:srolanhcity/ui/core/widgets/report_photo.dart';
 
 class _MemoryStorage extends LocalStorageService {
   Map<String, dynamic>? saved;
@@ -560,6 +561,32 @@ void main() {
           'http://localhost:8000',
         ),
         'ws://localhost:8000/api/v1/ws/reports',
+      );
+    },
+  );
+
+  testWidgets(
+    'ReportPhoto renders https:// URL passed via assetPath (resolved after-photo)',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ReportPhoto(
+              category: IssueCategory.pothole,
+              assetPath:
+                  'https://r2.example.com/reports/SC-20290/after/demo.jpg?sig=1',
+              width: 120,
+              height: 120,
+            ),
+          ),
+        ),
+      );
+
+      final image = tester.widget<Image>(find.byType(Image));
+      expect(image.image, isA<NetworkImage>());
+      expect(
+        (image.image as NetworkImage).url,
+        'https://r2.example.com/reports/SC-20290/after/demo.jpg?sig=1',
       );
     },
   );

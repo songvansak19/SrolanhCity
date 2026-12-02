@@ -47,23 +47,11 @@ class ReportPhoto extends StatelessWidget {
         height: height,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => effectiveAsset != null
-            ? Image.asset(
-                effectiveAsset,
-                width: width,
-                height: height,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => _placeholder(),
-              )
+            ? _buildAssetOrNetworkImage(effectiveAsset)
             : _placeholder(),
       );
     } else if (effectiveAsset != null) {
-      imageWidget = Image.asset(
-        effectiveAsset,
-        width: width,
-        height: height,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _placeholder(),
-      );
+      imageWidget = _buildAssetOrNetworkImage(effectiveAsset);
     } else {
       imageWidget = _placeholder();
     }
@@ -111,6 +99,28 @@ class ReportPhoto extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildAssetOrNetworkImage(String path) {
+    final trimmed = path.trim();
+    if (trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:')) {
+      return buildLocalImageWidget(
+        path: trimmed,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _placeholder(),
+      );
+    }
+    return Image.asset(
+      trimmed,
+      width: width,
+      height: height,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => _placeholder(),
     );
   }
 
