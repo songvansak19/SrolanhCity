@@ -131,7 +131,7 @@ class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
       keyValue: 'home-banner-hotlines',
       eyebrowKhmer: 'សេវាបន្ទាន់ 24/7',
       eyebrowEnglish: '24/7 Hotlines',
-      titleKhmer: 'លេខទូរស័ព្ទបន្ទាន់ និងសេវាសាធារណៈ',
+      titleKhmer: 'លេខបន្ទាន់ និងសេវាសាធារណៈ',
       titleEnglish: 'Emergency & Utility Hotlines',
       subtitleKhmer: 'SOS 117 · 118 · 119 · EDC 1298 · 1190',
       subtitleEnglish: 'SOS 117 · 118 · 119 · EDC 1298 · 1190',
@@ -229,7 +229,7 @@ class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
                 },
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 2),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -280,93 +280,112 @@ class _BannerSplitCard extends StatelessWidget {
       child: PressableScale(
         pressedScale: 0.98,
         duration: AppMotion.press,
-        child: Material(
-          color: Colors.white,
-          shape: RoundedRectangleBorder(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            side: const BorderSide(color: AppColors.border),
+            boxShadow: AppColors.cardShadow,
           ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: Key(item.keyValue),
-            onTap: () {
-              HapticFeedback.selectionClick();
-              item.onTap();
-            },
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  flex: 38,
-                  child: ColoredBox(
-                    color: item.backdropColor,
-                    child: ClipRect(
-                      child: Transform.translate(
-                        offset: Offset(parallaxX, 0),
-                        child: Image.asset(
-                          item.assetPath,
-                          fit: BoxFit.cover,
-                          excludeFromSemantics: true,
-                          errorBuilder: (_, _, _) => Center(
-                            child: Icon(
-                              item.fallbackIcon,
-                              size: 40,
-                              color: item.eyebrowColor,
+          child: Material(
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+              side: const BorderSide(color: AppColors.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: Key(item.keyValue),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                item.onTap();
+              },
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 36,
+                    child: ColoredBox(
+                      color: item.backdropColor,
+                      child: ClipRect(
+                        child: Transform.translate(
+                          offset: Offset(parallaxX, 0),
+                          child: Transform.scale(
+                            scale: 1.06,
+                            child: Image.asset(
+                              item.assetPath,
+                              fit: BoxFit.cover,
+                              excludeFromSemantics: true,
+                              errorBuilder: (_, _, _) => Center(
+                                child: Icon(
+                                  item.fallbackIcon,
+                                  size: 40,
+                                  color: item.eyebrowColor,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                Expanded(
-                  flex: 62,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          primaryEyebrow,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: item.eyebrowColor,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.2,
+                  Expanded(
+                    flex: 64,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(13, 10, 12, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: item.eyebrowColor.withValues(alpha: 0.11),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              primaryEyebrow,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: item.eyebrowColor,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.15,
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          primaryTitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.ink,
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            height: 1.25,
+                          const SizedBox(height: 6),
+                          Text(
+                            primaryTitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.ink,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          primarySubtitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            height: 1.3,
+                          const SizedBox(height: 4),
+                          Text(
+                            primarySubtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 11.2,
+                              fontWeight: FontWeight.w500,
+                              height: 1.3,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

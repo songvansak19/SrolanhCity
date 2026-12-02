@@ -275,7 +275,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                     onOpenHotlines: () => _openHotlinesAssistant(context, tr),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 8),
 
                   // Tracking & Area News Section Header
                   Row(

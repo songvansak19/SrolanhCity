@@ -443,7 +443,7 @@ class _AssistantSosHotlinesBar extends StatelessWidget {
       englishName: 'Emergency Police (SOS)',
       khmerChipLabel: 'SOS 117 ប៉ូលិស',
       englishChipLabel: 'SOS 117 Police',
-      icon: Icons.sos_rounded,
+      icon: Icons.local_police_rounded,
       backgroundColor: AppColors.danger,
       foregroundColor: Colors.white,
     ),
@@ -452,7 +452,7 @@ class _AssistantSosHotlinesBar extends StatelessWidget {
       number: '118',
       khmerName: 'ពន្លត់អគ្គិភ័យ',
       englishName: 'Fire Rescue',
-      khmerChipLabel: '118 ពន្លត់អគ្គិភ័យ',
+      khmerChipLabel: '118 អគ្គិភ័យ',
       englishChipLabel: '118 Fire',
       icon: Icons.local_fire_department_rounded,
       backgroundColor: AppColors.dangerSoft,
@@ -524,7 +524,7 @@ class _AssistantSosHotlinesBar extends StatelessWidget {
             child: Row(
               children: [
                 for (var i = 0; i < _hotlines.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
+                  if (i > 0) const SizedBox(width: 6),
                   _SosHotlineChip(
                     spec: _hotlines[i],
                     tr: tr,
@@ -587,7 +587,7 @@ class _SosHotlineChip extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
+                  horizontal: 10,
                   vertical: 8,
                 ),
                 child: Row(
