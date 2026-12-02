@@ -544,4 +544,23 @@ void main() {
       expect(lastSession?.accessToken, 'fallback-guest-3');
     },
   );
+
+  test(
+    'buildReportsWebSocketUrl attaches encoded token when present',
+    () {
+      expect(
+        ReportRepository.buildReportsWebSocketUrl(
+          'https://srolanhcity-api.onrender.com',
+          accessToken: 'jwt.abc.123',
+        ),
+        'wss://srolanhcity-api.onrender.com/api/v1/ws/reports?token=jwt.abc.123',
+      );
+      expect(
+        ReportRepository.buildReportsWebSocketUrl(
+          'http://localhost:8000',
+        ),
+        'ws://localhost:8000/api/v1/ws/reports',
+      );
+    },
+  );
 }

@@ -40,8 +40,19 @@ class Settings(BaseSettings):
     # PostgreSQL 16 / PostGIS 3.4
     database_url: str = "postgresql+asyncpg://srolanhcity:srolanhcity@localhost:5432/srolanhcity"
 
-    # Redis 7
-    redis_url: str = "redis://localhost:6379/0"
+    # Redis 7 (empty = unconfigured; set REDIS_URL in docker-compose / Render / Upstash)
+    redis_url: str = ""
+    redis_fail_closed: bool = True
+    analytics_cache_ttl_seconds: int = 60
+    rate_limit_guest_reports_per_hour: int = 10
+    rate_limit_citizen_reports_per_hour: int = 30
+    rate_limit_authority_reports_per_hour: int = 120
+    rate_limit_guest_ai_per_min: int = 15
+    rate_limit_citizen_ai_per_min: int = 30
+    rate_limit_authority_ai_per_min: int = 120
+    rate_limit_otp_per_10min: int = 5
+    ws_require_auth: bool = False
+    ws_heartbeat_seconds: int = 30
 
     # MinIO / Cloudflare R2 (S3-compatible)
     s3_endpoint_url: str = "http://localhost:9000"

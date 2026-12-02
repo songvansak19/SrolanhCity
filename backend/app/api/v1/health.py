@@ -3,13 +3,13 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-import redis.asyncio as aioredis
 from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse
 
 from app.config import Settings, get_settings
 from app.db.migrations import get_current_db_revision, get_head_revision
 from app.db.session import check_db_health, get_engine
+from app.services.redis_client import get_redis_client
 
 router = APIRouter(tags=["Health"])
 
@@ -21,20 +21,14 @@ def _resolve_settings(request: Request) -> Settings:
 async def _check_redis_health(settings: Settings) -> dict[str, str]:
     if settings.offline_stub_db:
         return {"status": "stub", "mode": "offline"}
-    if not settings.redis_url.strip():
+    client = get_redis_client(settings)
+    if client is None:
         return {"status": "unconfigured"}
-    client = aioredis.from_url(
-        settings.redis_url,
-        socket_connect_timeout=1.5,
-        socket_timeout=1.5,
-    )
     try:
         pong = await asyncio.wait_for(client.ping(), timeout=1.5)
         return {"status": "ok" if pong else "unavailable"}
     except Exception as exc:
         return {"status": "unavailable", "detail": type(exc).__name__}
-    finally:
-        await client.aclose()
 
 
 @router.get("/health", summary="Liveness and dependency health probe")

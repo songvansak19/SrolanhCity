@@ -820,6 +820,7 @@ async def test_ai_proxy_wrong_type_json_fields_reject_coercion_with_502(
     stub_client: TestClient,
 ) -> None:
     """Verify wrong-type LLM JSON fields are never silently coerced and return HTTP 502."""
+    stub_app.state.settings.rate_limit_guest_ai_per_min = 200
     sample_img = base64.b64encode(b"fake-image").decode("ascii")
     sample_aud = base64.b64encode(b"fake-audio").decode("ascii")
 

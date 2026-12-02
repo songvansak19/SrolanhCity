@@ -36,6 +36,12 @@ from app.services.otp import (
     get_otp_provider,
     get_otp_provider_for_settings,
 )
+from app.services.rate_limit import (
+    RateLimiterUnavailableError,
+    RateLimitExceededError,
+    enforce_rate_limit,
+    get_rate_limiter_for_settings,
+)
 
 router = APIRouter(prefix="/auth", tags=["Citizen Auth"])
 
@@ -184,12 +190,44 @@ async def create_guest_session(
     )
 
 
+def get_otp_rate_limiter(request: Request) -> object:
+    """Dependency returning the OTP rate limiter."""
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    return get_rate_limiter_for_settings(settings)
+
+
 @router.post("/phone/request-otp")
 async def request_phone_otp(
     payload: PhoneOtpRequest,
+    request: Request,
     otp_provider: Annotated[OtpProvider, Depends(get_otp_provider)],
+    otp_limiter: Annotated[object, Depends(get_otp_rate_limiter)],
 ) -> dict[str, str]:
     """Initiate phone OTP challenge via configured OtpProvider."""
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    phone_hash = hashlib.sha256(payload.phone_number.strip().encode("utf-8")).hexdigest()
+    client_ip = request.client.host if request.client else "anonymous"
+    try:
+        await enforce_rate_limit(
+            otp_limiter,
+            f"otp:phone:{phone_hash}",
+            max_requests=settings.rate_limit_otp_per_10min,
+            window_seconds=600,
+        )
+        await enforce_rate_limit(
+            otp_limiter,
+            f"otp:ip:{client_ip}",
+            max_requests=settings.rate_limit_otp_per_10min,
+            window_seconds=600,
+        )
+    except RateLimitExceededError as exc:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)) from exc
+    except RateLimiterUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
     try:
         await otp_provider.send_otp(payload.phone_number)
     except OtpError as exc:

@@ -7,6 +7,7 @@ import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.core.auth import TokenClaims, UserRole, require_roles
 from app.core.permissions import (
     agency_scope_clause,
@@ -24,6 +25,7 @@ from app.schemas.authority import (
 )
 from app.schemas.report import ReportStatusEnum
 from app.services.analytics import _PROVINCE_COORDS
+from app.services.cache import AnalyticsCache, get_analytics_cache
 
 router = APIRouter(prefix="/authority/analytics", tags=["Authority Analytics"])
 
@@ -41,7 +43,7 @@ async def _scope_filters(
     db: AsyncSession,
     staff: TokenClaims,
     province_code: str | None,
-) -> list[sa.ColumnElement[bool]]:
+) -> tuple[list[sa.ColumnElement[bool]], str]:
     scoped_province = effective_staff_province(staff, province_code, path=request.url.path)
     staff_agency = await resolve_staff_agency(db, staff)
     agency_filter = agency_scope_clause(staff, staff_agency=staff_agency)
@@ -50,7 +52,13 @@ async def _scope_filters(
         filters.append(Report.province_code == scoped_province)
     if agency_filter is not None:
         filters.append(agency_filter)
-    return filters
+    agency_key = (
+        staff.agency_code.strip()
+        if staff.role == UserRole.AGENCY_STAFF and staff.agency_code
+        else "all"
+    )
+    scope_key = f"{scoped_province or 'all'}:{agency_key}"
+    return filters, scope_key
 
 
 @router.get("/kpis", response_model=AuthorityKpisOut)
@@ -58,10 +66,16 @@ async def get_authority_kpis(
     request: Request,
     db: DbSession,
     staff: StaffUser,
+    cache: Annotated[AnalyticsCache, Depends(get_analytics_cache)],
     province_code: str | None = None,
 ) -> AuthorityKpisOut:
     """Compute Ministry MTTR, open P5 criticals, and SLA breach metrics via SQL."""
-    filters = await _scope_filters(request, db, staff, province_code)
+    filters, scope_key = await _scope_filters(request, db, staff, province_code)
+    cache_key = f"{AnalyticsCache.ANALYTICS_PREFIX}kpis:{scope_key}"
+    cached = await cache.get_json(cache_key)
+    if cached is not None:
+        return AuthorityKpisOut.model_validate(cached)
+
     resolved_status = ReportStatusEnum.RESOLVED.value
 
     summary_stmt = sa.select(
@@ -127,7 +141,7 @@ async def get_authority_kpis(
         round(sum(mttr_hours_samples) / len(mttr_hours_samples), 2) if mttr_hours_samples else None
     )
 
-    return AuthorityKpisOut(
+    result = AuthorityKpisOut(
         total_reports=total_reports,
         open_reports=open_reports,
         critical_p5_count=critical_p5_count,
@@ -137,6 +151,13 @@ async def get_authority_kpis(
         by_province=by_province,
         by_agency=by_agency,
     )
+    app_settings = getattr(request.app.state, "settings", None) or get_settings()
+    await cache.set_json(
+        cache_key,
+        result.model_dump(mode="json"),
+        ttl_seconds=app_settings.analytics_cache_ttl_seconds,
+    )
+    return result
 
 
 @router.get("/heatmap", response_model=ProvinceHeatmapFeatureCollection)
@@ -144,10 +165,15 @@ async def get_province_heatmap(
     request: Request,
     db: DbSession,
     staff: StaffUser,
+    cache: Annotated[AnalyticsCache, Depends(get_analytics_cache)],
     province_code: str | None = None,
 ) -> ProvinceHeatmapFeatureCollection:
     """Build GeoJSON FeatureCollection of provincial report density & priority via SQL."""
-    filters = await _scope_filters(request, db, staff, province_code)
+    filters, scope_key = await _scope_filters(request, db, staff, province_code)
+    cache_key = f"{AnalyticsCache.ANALYTICS_PREFIX}heatmap:{scope_key}"
+    cached = await cache.get_json(cache_key)
+    if cached is not None:
+        return ProvinceHeatmapFeatureCollection.model_validate(cached)
     stmt = (
         sa.select(
             Report.province_code,
@@ -188,4 +214,11 @@ async def get_province_heatmap(
                 ),
             )
         )
-    return ProvinceHeatmapFeatureCollection(features=features)
+    result = ProvinceHeatmapFeatureCollection(features=features)
+    app_settings = getattr(request.app.state, "settings", None) or get_settings()
+    await cache.set_json(
+        cache_key,
+        result.model_dump(mode="json"),
+        ttl_seconds=app_settings.analytics_cache_ttl_seconds,
+    )
+    return result

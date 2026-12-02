@@ -2144,14 +2144,26 @@ class ReportRepository extends ChangeNotifier {
     return detail;
   }
 
+  static String buildReportsWebSocketUrl(
+    String baseUrl, {
+    String? accessToken,
+  }) {
+    final wsBase = baseUrl.startsWith('https://')
+        ? baseUrl.replaceFirst('https://', 'wss://')
+        : baseUrl.replaceFirst('http://', 'ws://');
+    final raw = '$wsBase/api/v1/ws/reports';
+    final token = accessToken?.trim();
+    if (token == null || token.isEmpty) return raw;
+    return '$raw?token=${Uri.encodeQueryComponent(token)}';
+  }
+
   void _connectLiveUpdates() {
     if (_disposed || !_isOnline || !apiService.isConfigured) return;
     if (_closeWebSocket != null) return;
-    final base = apiService.normalizedBaseUrl;
-    final wsBase = base.startsWith('https://')
-        ? base.replaceFirst('https://', 'wss://')
-        : base.replaceFirst('http://', 'ws://');
-    final wsUrl = '$wsBase/api/v1/ws/reports';
+    final wsUrl = buildReportsWebSocketUrl(
+      apiService.normalizedBaseUrl,
+      accessToken: apiService.accessToken ?? _authAccessToken,
+    );
     unawaited(
       connectReportsWebSocket(
         wsUrl,

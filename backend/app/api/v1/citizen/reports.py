@@ -66,7 +66,13 @@ from app.services.ai_proxy import (
     AiProxyService,
     AiRateLimitError,
     AiUpstreamResponseError,
-    SlidingWindowRateLimiter,
+)
+from app.services.cache import invalidate_analytics_cache
+from app.services.rate_limit import (
+    RateLimiterUnavailableError,
+    enforce_rate_limit,
+    get_rate_limiter_for_settings,
+    report_create_limit_for_role,
 )
 from app.services.routing import GisRoutingService
 from app.services.spatial import SpatialService
@@ -81,12 +87,12 @@ CurrentUser = Annotated[TokenClaims, Depends(get_current_user)]
 OptionalUser = Annotated[TokenClaims | None, Depends(get_current_user_optional)]
 
 _WITHDRAWAL_WINDOW = timedelta(minutes=15)
-_report_create_limiter = SlidingWindowRateLimiter(max_requests=10, window_seconds=3600)
 
 
-def get_report_create_limiter() -> SlidingWindowRateLimiter:
+def get_report_create_limiter(request: Request) -> object:
     """Dependency returning the report-creation sliding-window rate limiter."""
-    return _report_create_limiter
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    return get_rate_limiter_for_settings(settings)
 
 
 def _as_utc(dt: datetime | None) -> datetime | None:
@@ -693,7 +699,7 @@ async def create_report(
     db: DbSession,
     current_user: OptionalUser,
     ai_service: AiServiceDep,
-    create_limiter: Annotated[SlidingWindowRateLimiter, Depends(get_report_create_limiter)],
+    create_limiter: Annotated[object, Depends(get_report_create_limiter)],
     storage: Annotated[ObjectStorage, Depends(get_storage)],
 ) -> ReportResponse:
     """Create a civic report with bounds, AI photo guard, EXIF stripping, GIS & priority."""
@@ -744,12 +750,23 @@ async def create_report(
             )
 
     rate_key = uid or (request.client.host if request.client else "anonymous")
+    role = current_user.role if current_user else None
     try:
-        create_limiter.check_and_record(rate_key)
+        await enforce_rate_limit(
+            create_limiter,
+            f"report_create:{rate_key}",
+            max_requests=report_create_limit_for_role(app_settings, role),
+            window_seconds=3600,
+        )
     except AiRateLimitError as exc:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail={"code": "rate_limited", "message": str(exc)},
+        ) from exc
+    except RateLimiterUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "rate_limiter_unavailable", "message": str(exc)},
         ) from exc
 
     if not is_inside_cambodia(payload.lat, payload.lng):
@@ -1061,7 +1078,8 @@ async def create_report(
                     exc_info=True,
                 )
         raise
-    await report_ws_manager.broadcast_reports_updated()
+    await invalidate_analytics_cache(request)
+    await report_ws_manager.broadcast_reports_updated(report_id=report.id)
 
     urls, after_url = await _presign_report_photos(
         storage,
@@ -1172,7 +1190,8 @@ async def quick_edit_report(
     row.priority_raw = breakdown.raw_score
     row.priority_level = breakdown.level
     await db.commit()
-    await report_ws_manager.broadcast_reports_updated()
+    await invalidate_analytics_cache(request)
+    await report_ws_manager.broadcast_reports_updated(report_id=row.id)
     user_support = await _fetch_user_support(db, current_user.sub, report_id)
     app_settings = getattr(request.app.state, "settings", None) or get_settings()
     row_photos = list(row.photos)
@@ -1194,6 +1213,7 @@ async def quick_edit_report(
 @router.delete("/{report_id}", status_code=status.HTTP_200_OK)
 async def withdraw_report(
     report_id: str,
+    request: Request,
     db: DbSession,
     current_user: CurrentUser,
     storage: Annotated[ObjectStorage, Depends(get_storage)],
@@ -1234,7 +1254,8 @@ async def withdraw_report(
         except Exception:
             logger.warning("Failed to delete storage object key=%s on withdraw", key, exc_info=True)
 
-    await report_ws_manager.broadcast_reports_updated()
+    await invalidate_analytics_cache(request)
+    await report_ws_manager.broadcast_reports_updated(report_id=report_id)
     return {"status": "withdrawn", "report_id": report_id}
 
 
@@ -1278,7 +1299,8 @@ async def rate_resolved_report(
         )
     row.citizen_rating = payload.rating
     await db.commit()
-    await report_ws_manager.broadcast_reports_updated()
+    await invalidate_analytics_cache(request)
+    await report_ws_manager.broadcast_reports_updated(report_id=row.id)
     app_settings = getattr(request.app.state, "settings", None) or get_settings()
     row_photos = list(row.photos)
     urls, after_url = await _presign_report_photos(

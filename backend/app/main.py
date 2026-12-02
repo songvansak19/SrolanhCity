@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.health import router as health_router
 from app.api.v1.router import api_v1_router
+from app.api.v1.ws import report_ws_manager
 from app.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
@@ -16,6 +17,7 @@ from app.db.migrations import ensure_schema_current
 from app.db.seeds import seed_reference_data
 from app.db.seeds.demo_reports import seed_demo_reports
 from app.db.session import get_engine, get_session_factory
+from app.services.redis_client import close_redis_clients, get_redis_client, is_redis_enabled
 from app.services.storage import get_storage_for_settings
 
 
@@ -37,7 +39,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         session,
                         storage=get_storage_for_settings(cfg),
                     )
-        yield
+        if cfg.app_env != "test" and is_redis_enabled(cfg):
+            redis_client = get_redis_client(cfg)
+            if redis_client is not None:
+                try:
+                    await report_ws_manager.start_redis_subscriber(redis_client)
+                except Exception:
+                    pass
+        try:
+            yield
+        finally:
+            await report_ws_manager.stop_redis_subscriber()
+            await close_redis_clients()
 
     is_prod = cfg.app_env == "production"
     application = FastAPI(

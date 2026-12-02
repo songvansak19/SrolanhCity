@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api.v1.citizen.reports import _presign_report_photos, report_to_response
+from app.api.v1.ws import report_ws_manager
 from app.config import get_settings
 from app.core.auth import TokenClaims, UserRole, require_roles
 from app.core.exif import strip_jpeg_metadata
@@ -37,6 +38,7 @@ from app.schemas.authority import (
     StaffQueueResponse,
 )
 from app.schemas.report import ReportResponse, ReportStatusEnum
+from app.services.cache import invalidate_analytics_cache
 from app.services.storage import (
     ObjectStorage,
     after_photo_prefix,
@@ -175,6 +177,8 @@ async def dispatch_crew(
         )
     )
     await db.commit()
+    await invalidate_analytics_cache(request)
+    await report_ws_manager.broadcast_reports_updated(report_id=row.id)
     return report_to_response(
         row,
         comments=list(row.comments),
@@ -326,6 +330,8 @@ async def resolve_report_with_proof(
                     exc_info=True,
                 )
         raise
+    await invalidate_analytics_cache(request)
+    await report_ws_manager.broadcast_reports_updated(report_id=row.id)
 
     row_photos = [*row.photos, after_photo_row] if after_photo_row is not None else list(row.photos)
     urls, after_url = await _presign_report_photos(

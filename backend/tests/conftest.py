@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Generator
 
 import pytest
 import pytest_asyncio
@@ -14,6 +14,14 @@ from app.db.base import Base
 from app.db.seeds import seed_reference_data
 from app.db.session import OfflineStubSession, get_db
 from app.main import create_app
+from app.services.rate_limit import reset_in_memory_rate_limiter
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter() -> Generator[None]:
+    reset_in_memory_rate_limiter()
+    yield
+    reset_in_memory_rate_limiter()
 
 
 @pytest.fixture
