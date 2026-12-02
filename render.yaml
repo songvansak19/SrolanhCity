@@ -5,7 +5,7 @@ services:
     rootDir: backend
     dockerfilePath: ./Dockerfile
     plan: free
-    region: singapore
+    region: oregon
     healthCheckPath: /api/v1/health
     envVars:
       - key: APP_ENV
