@@ -79,8 +79,10 @@ class ReportRepository extends ChangeNotifier {
   AppSettings _settings;
   UserProfile _profile;
   final List<ReportDraft> _drafts;
+  final List<_PendingComment> _pendingComments = <_PendingComment>[];
   GpsCheckpoint? _lastVerifiedGpsCheckpoint;
   String? _authAccessToken;
+  String? _authRefreshToken;
   String? _authUserId;
   int _nextTicketNumber = 20540;
   bool _isOnline = true;
@@ -128,7 +130,7 @@ class ReportRepository extends ChangeNotifier {
   int get rejectedByAiCount =>
       _reports.where((r) => r.syncStatus == SyncStatus.rejectedByAi).length;
 
-  bool get hasPendingSync => pendingSyncCount > 0;
+  bool get hasPendingSync => pendingSyncCount > 0 || _pendingComments.isNotEmpty;
 
   Future<void> syncPendingWithBackend() => _syncAndRefreshFromBackend();
 
@@ -455,9 +457,24 @@ class ReportRepository extends ChangeNotifier {
       data['lastVerifiedGpsCheckpoint'],
     );
     _authAccessToken = data['authAccessToken'] as String?;
+    _authRefreshToken = data['authRefreshToken'] as String?;
     _authUserId = data['authUserId'] as String?;
     if (_authAccessToken != null && _authAccessToken!.isNotEmpty) {
       apiService.setAccessToken(_authAccessToken);
+    }
+    if (_authRefreshToken != null && _authRefreshToken!.isNotEmpty) {
+      apiService.setRefreshToken(_authRefreshToken);
+    }
+
+    final rawPendingComments = data['pendingComments'];
+    if (rawPendingComments is List) {
+      _pendingComments
+        ..clear()
+        ..addAll(
+          rawPendingComments
+              .map(_PendingComment.fromJson)
+              .whereType<_PendingComment>(),
+        );
     }
 
     // Reopen-online auto-sync: if the citizen queued reports offline, closed
@@ -493,7 +510,10 @@ class ReportRepository extends ChangeNotifier {
         if (_lastVerifiedGpsCheckpoint != null)
           'lastVerifiedGpsCheckpoint': _lastVerifiedGpsCheckpoint!.toJson(),
         if (_authAccessToken != null) 'authAccessToken': _authAccessToken,
+        if (_authRefreshToken != null) 'authRefreshToken': _authRefreshToken,
         if (_authUserId != null) 'authUserId': _authUserId,
+        if (_pendingComments.isNotEmpty)
+          'pendingComments': _pendingComments.map((c) => c.toJson()).toList(),
       }),
     );
   }
@@ -555,6 +575,7 @@ class ReportRepository extends ChangeNotifier {
       );
       if (verified != null) {
         _authAccessToken = verified.accessToken;
+        _authRefreshToken = verified.refreshToken ?? _authRefreshToken;
         _authUserId = verified.userId;
       } else {
         await _ensureBackendSession();
@@ -1163,24 +1184,25 @@ class ReportRepository extends ChangeNotifier {
       citizenComments: [...existing.effectiveComments, note],
     );
     _reports[index] = updated;
+    final payload = buildCommentApiPayload(
+      reportId: resolvedId,
+      text: note.text,
+      isAnonymous: note.isAnonymous,
+      authorName: note.authorName,
+      supportTier: note.supportTier,
+      supportAreaEnglish: note.supportAreaEnglish,
+    );
+    final pending = _PendingComment(
+      localCommentId: note.id,
+      reportId: resolvedId,
+      payload: payload,
+      createdAt: eventTime,
+    );
+    _enqueuePendingComment(pending);
     _persist();
     notifyListeners();
     if (_isOnline && apiService.isConfigured) {
-      unawaited(
-        _syncWithSession(
-          () => apiService.addComment(
-            reportId: resolvedId,
-            payload: buildCommentApiPayload(
-              reportId: resolvedId,
-              text: note.text,
-              isAnonymous: note.isAnonymous,
-              authorName: note.authorName,
-              supportTier: note.supportTier,
-              supportAreaEnglish: note.supportAreaEnglish,
-            ),
-          ),
-        ),
-      );
+      unawaited(_syncCommentToBackend(pending));
     }
     return updated;
   }
@@ -1201,11 +1223,18 @@ class ReportRepository extends ChangeNotifier {
         .toList(growable: false);
     if (next.length == current.length) return existing;
 
+    final wasPending = _pendingComments.any(
+      (c) => c.localCommentId == commentId,
+    );
+    if (wasPending) {
+      _pendingComments.removeWhere((c) => c.localCommentId == commentId);
+    }
+
     final updated = existing.copyWith(citizenComments: next);
     _reports[index] = updated;
     _persist();
     notifyListeners();
-    if (_isOnline && apiService.isConfigured) {
+    if (!wasPending && _isOnline && apiService.isConfigured) {
       unawaited(
         _syncWithSession(
           () => apiService.deleteComment(
@@ -1544,7 +1573,9 @@ class ReportRepository extends ChangeNotifier {
     if (_reports.length == before) return false;
     _alerts.removeWhere((a) => a.reportId == reportId);
     _persist();
-    notifyListeners();
+    if (!_disposed) {
+      notifyListeners();
+    }
     return true;
   }
 
@@ -1651,10 +1682,13 @@ class ReportRepository extends ChangeNotifier {
   }
 
   void _handleBackendSessionUpdated(GuestAuthSession session) {
+    final nextRefresh = session.refreshToken ?? _authRefreshToken;
     final changed =
         _authAccessToken != session.accessToken ||
+        _authRefreshToken != nextRefresh ||
         _authUserId != session.userId;
     _authAccessToken = session.accessToken;
+    _authRefreshToken = nextRefresh;
     _authUserId = session.userId;
     if (changed) {
       _persist();
@@ -1697,6 +1731,7 @@ class ReportRepository extends ChangeNotifier {
     final session = await apiService.ensureGuestSession(deviceId: _authUserId);
     if (session == null) return false;
     _authAccessToken = session.accessToken;
+    _authRefreshToken = session.refreshToken ?? _authRefreshToken;
     _authUserId = session.userId;
     _persist();
     return true;
@@ -1705,6 +1740,60 @@ class ReportRepository extends ChangeNotifier {
   Future<void> _syncWithSession(Future<Object?> Function() action) async {
     if (!await _ensureBackendSession()) return;
     await action();
+  }
+
+  void _enqueuePendingComment(_PendingComment entry) {
+    if (_pendingComments.any((c) => c.localCommentId == entry.localCommentId)) {
+      return;
+    }
+    _pendingComments.add(entry);
+  }
+
+  Future<bool> _syncCommentToBackend(_PendingComment entry) async {
+    if (!await _ensureBackendSession()) return false;
+    final targetReportId = _resolveReportId(entry.reportId);
+    final payload = Map<String, dynamic>.from(entry.payload)
+      ..['report_id'] = targetReportId;
+    final created = await apiService.addComment(
+      reportId: targetReportId,
+      payload: payload,
+    );
+    if (created == null) return false;
+
+    _pendingComments.removeWhere(
+      (c) => c.localCommentId == entry.localCommentId,
+    );
+    final idx = _reports.indexWhere((r) => r.id == targetReportId);
+    if (idx != -1) {
+      final report = _reports[idx];
+      final serverComment = created.copyWith(isCurrentUser: true);
+      final updatedComments = <CitizenComment>[];
+      var replaced = false;
+      for (final comment in report.citizenComments) {
+        if (comment.id == entry.localCommentId) {
+          if (!replaced) {
+            updatedComments.add(serverComment);
+            replaced = true;
+          }
+        } else if (comment.id == serverComment.id) {
+          if (!replaced) {
+            updatedComments.add(serverComment);
+            replaced = true;
+          }
+        } else {
+          updatedComments.add(comment);
+        }
+      }
+      if (!replaced) {
+        updatedComments.add(serverComment);
+      }
+      _reports[idx] = report.copyWith(citizenComments: updatedComments);
+    }
+    _persist();
+    if (!_disposed) {
+      notifyListeners();
+    }
+    return true;
   }
 
   void _markReportRejectedByAi(
@@ -1891,6 +1980,17 @@ class ReportRepository extends ChangeNotifier {
         notifyListeners();
       }
 
+      for (final pendingComment in List<_PendingComment>.of(_pendingComments)) {
+        final targetId = _resolveReportId(pendingComment.reportId);
+        final targetIdx = _reports.indexWhere((r) => r.id == targetId);
+        if (targetIdx != -1 &&
+            (_reports[targetIdx].syncStatus == SyncStatus.pendingSync ||
+                _reports[targetIdx].syncStatus == SyncStatus.rejectedByAi)) {
+          continue;
+        }
+        await _syncCommentToBackend(pendingComment);
+      }
+
       await refreshFromBackend();
     } finally {
       _isSyncingPending = false;
@@ -1905,6 +2005,21 @@ class ReportRepository extends ChangeNotifier {
     var changed = false;
 
     if (remoteReports != null) {
+      final pendingCommentsByReport = <String, List<CitizenComment>>{};
+      for (final pending in _pendingComments) {
+        final targetId = _resolveReportId(pending.reportId);
+        final existingIdx = _reports.indexWhere((r) => r.id == targetId);
+        if (existingIdx == -1) continue;
+        final match = _reports[existingIdx].citizenComments
+            .where((c) => c.id == pending.localCommentId)
+            .firstOrNull;
+        if (match != null) {
+          pendingCommentsByReport
+              .putIfAbsent(targetId, () => <CitizenComment>[])
+              .add(match);
+        }
+      }
+
       final localOnly = _reports
           .where(
             (r) =>
@@ -1914,10 +2029,24 @@ class ReportRepository extends ChangeNotifier {
           )
           .toList(growable: false);
       final localOnlyIds = localOnly.map((r) => r.id).toSet();
+      final mergedRemote = remoteReports
+          .where((r) => !localOnlyIds.contains(r.id))
+          .map((report) {
+            final unsynced = pendingCommentsByReport[report.id];
+            if (unsynced == null || unsynced.isEmpty) return report;
+            final existingIds = report.citizenComments.map((c) => c.id).toSet();
+            final extras = unsynced
+                .where((c) => !existingIds.contains(c.id))
+                .toList(growable: false);
+            if (extras.isEmpty) return report;
+            return report.copyWith(
+              citizenComments: [...report.citizenComments, ...extras],
+            );
+          });
       _reports
         ..clear()
         ..addAll(localOnly)
-        ..addAll(remoteReports.where((r) => !localOnlyIds.contains(r.id)));
+        ..addAll(mergedRemote);
       changed = true;
     }
     if (remoteAlerts != null) {
@@ -2938,5 +3067,50 @@ class ReportRepository extends ChangeNotifier {
         isRead: true,
       ),
     ];
+  }
+}
+
+class _PendingComment {
+  const _PendingComment({
+    required this.localCommentId,
+    required this.reportId,
+    required this.payload,
+    required this.createdAt,
+  });
+
+  final String localCommentId;
+  final String reportId;
+  final Map<String, dynamic> payload;
+  final DateTime createdAt;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'localCommentId': localCommentId,
+    'reportId': reportId,
+    'payload': payload,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  static _PendingComment? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final localCommentId = raw['localCommentId'];
+    final reportId = raw['reportId'];
+    final payload = raw['payload'];
+    final createdAtRaw = raw['createdAt'];
+    if (localCommentId is! String ||
+        localCommentId.isEmpty ||
+        reportId is! String ||
+        reportId.isEmpty ||
+        payload is! Map) {
+      return null;
+    }
+    final parsedDate = createdAtRaw is String
+        ? DateTime.tryParse(createdAtRaw)
+        : null;
+    return _PendingComment(
+      localCommentId: localCommentId,
+      reportId: reportId,
+      payload: Map<String, dynamic>.from(payload),
+      createdAt: parsedDate ?? DateTime.now(),
+    );
   }
 }

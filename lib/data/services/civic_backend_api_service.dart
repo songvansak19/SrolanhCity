@@ -25,10 +25,15 @@ String resolveBackendBaseUrl(String rawUrl) {
 }
 
 class GuestAuthSession {
-  const GuestAuthSession({required this.accessToken, required this.userId});
+  const GuestAuthSession({
+    required this.accessToken,
+    required this.userId,
+    this.refreshToken,
+  });
 
   final String accessToken;
   final String userId;
+  final String? refreshToken;
 }
 
 class CreateReportOutcome {
@@ -64,8 +69,10 @@ class CivicBackendApiService {
     this.httpClient,
     String? baseUrl,
     String? initialAccessToken,
+    String? initialRefreshToken,
   }) : _baseUrl = resolveBackendBaseUrl(baseUrl ?? _envBaseUrl),
-       _accessToken = initialAccessToken;
+       _accessToken = initialAccessToken,
+       _refreshToken = initialRefreshToken;
 
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const Duration requestTimeout = Duration(seconds: 45);
@@ -73,16 +80,23 @@ class CivicBackendApiService {
   final http.Client? httpClient;
   final String _baseUrl;
   String? _accessToken;
+  String? _refreshToken;
   void Function(GuestAuthSession session)? onSessionUpdated;
   String? Function()? deviceIdProvider;
 
   String get normalizedBaseUrl => _baseUrl;
   bool get isConfigured => _baseUrl.isNotEmpty;
   String? get accessToken => _accessToken;
+  String? get refreshToken => _refreshToken;
 
   void setAccessToken(String? token) {
     final trimmed = token?.trim();
     _accessToken = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+  }
+
+  void setRefreshToken(String? token) {
+    final trimmed = token?.trim();
+    _refreshToken = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
   }
 
   Map<String, String> _headers({bool includeAuth = true}) => <String, String>{
@@ -109,15 +123,44 @@ class CivicBackendApiService {
       body: body,
       includeAuth: false,
     );
+    return _parseAuthSession(decoded);
+  }
+
+  GuestAuthSession? _parseAuthSession(Map<String, dynamic>? decoded) {
     if (decoded == null) return null;
     final token = decoded['access_token'] as String?;
     final userId = decoded['user_id'] as String?;
     if (token == null || token.isEmpty || userId == null || userId.isEmpty) {
       return null;
     }
+    final nextRefresh = (decoded['refresh_token'] as String?)?.trim();
+    if (nextRefresh != null && nextRefresh.isNotEmpty) {
+      _refreshToken = nextRefresh;
+    }
     _accessToken = token;
-    final session = GuestAuthSession(accessToken: token, userId: userId);
+    final session = GuestAuthSession(
+      accessToken: token,
+      userId: userId,
+      refreshToken: _refreshToken,
+    );
     onSessionUpdated?.call(session);
+    return session;
+  }
+
+  Future<GuestAuthSession?> refreshSession() async {
+    if (!isConfigured || _refreshToken == null || _refreshToken!.isEmpty) {
+      return null;
+    }
+    final decoded = await _sendJson(
+      method: 'POST',
+      uri: _uri('/api/v1/auth/refresh'),
+      body: <String, dynamic>{'refresh_token': _refreshToken},
+      includeAuth: false,
+    );
+    final session = _parseAuthSession(decoded);
+    if (session == null) {
+      _refreshToken = null;
+    }
     return session;
   }
 
@@ -149,16 +192,7 @@ class CivicBackendApiService {
             : englishName.trim(),
       },
     );
-    if (decoded == null) return null;
-    final token = decoded['access_token'] as String?;
-    final userId = decoded['user_id'] as String?;
-    if (token == null || token.isEmpty || userId == null || userId.isEmpty) {
-      return null;
-    }
-    _accessToken = token;
-    final session = GuestAuthSession(accessToken: token, userId: userId);
-    onSessionUpdated?.call(session);
-    return session;
+    return _parseAuthSession(decoded);
   }
 
   Future<List<CivicReport>?> fetchReportsViewport({
@@ -506,7 +540,11 @@ class CivicBackendApiService {
     ).timeout(requestTimeout);
     if (response.statusCode == 401 && includeAuth) {
       _accessToken = null;
-      final refreshed = await ensureGuestSession(
+      GuestAuthSession? refreshed;
+      if (_refreshToken != null && _refreshToken!.isNotEmpty) {
+        refreshed = await refreshSession();
+      }
+      refreshed ??= await ensureGuestSession(
         deviceId: deviceIdProvider?.call(),
       );
       if (refreshed != null) {
