@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api.v1.ai import router as ai_router
 from app.api.v1.authority.analytics import router as authority_analytics_router
 from app.api.v1.authority.queue import router as authority_queue_router
+from app.api.v1.authority.users import router as authority_users_router
 from app.api.v1.citizen.alerts import router as citizen_alerts_router
 from app.api.v1.citizen.auth import router as citizen_auth_router
 from app.api.v1.citizen.comments import router as citizen_comments_router
@@ -24,3 +25,4 @@ api_v1_router.include_router(citizen_comments_router)
 api_v1_router.include_router(citizen_alerts_router)
 api_v1_router.include_router(authority_queue_router)
 api_v1_router.include_router(authority_analytics_router)
+api_v1_router.include_router(authority_users_router)

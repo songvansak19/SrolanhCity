@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.report import ReportResponse
 
@@ -70,3 +71,66 @@ class ProvinceHeatmapFeatureCollection(BaseModel):
 
     type: Literal["FeatureCollection"] = "FeatureCollection"
     features: list[HeatmapFeature] = Field(default_factory=list)
+
+
+class AuthorityUserCreateRequest(BaseModel):
+    """Admin-only request to provision an `agency_staff` or `ministry_admin` account."""
+
+    email: str = Field(min_length=5, max_length=255)
+    password: str = Field(min_length=10, max_length=256)
+    role: Literal["agency_staff", "ministry_admin"] = "agency_staff"
+    khmer_name: str = Field(default="មន្ត្រី", min_length=1, max_length=120)
+    english_name: str = Field(default="Authority Staff", min_length=1, max_length=120)
+    province_code: str | None = None
+    agency_code: str | None = None
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if "@" not in cleaned or len(cleaned) < 5:
+            raise ValueError("Valid email address is required.")
+        return cleaned
+
+
+class AuthorityUserUpdateRequest(BaseModel):
+    """Admin-only partial update for an existing authority user."""
+
+    is_active: bool | None = None
+    role: Literal["agency_staff", "ministry_admin"] | None = None
+    khmer_name: str | None = Field(default=None, min_length=1, max_length=120)
+    english_name: str | None = Field(default=None, min_length=1, max_length=120)
+    province_code: str | None = None
+    clear_province: bool = False
+    agency_code: str | None = None
+    clear_agency: bool = False
+    password: str | None = Field(default=None, min_length=10, max_length=256)
+
+
+class AuthorityUserOut(BaseModel):
+    """Authority user summary returned to Ministry Admins."""
+
+    id: str
+    email: str | None = None
+    role: str
+    khmer_name: str
+    english_name: str
+    province_code: str | None = None
+    agency_code: str | None = None
+    is_active: bool
+    totp_enabled: bool
+    created_at: datetime
+
+
+class TotpSetupResponse(BaseModel):
+    """TOTP provisioning secret & otpauth URI."""
+
+    secret: str
+    otpauth_uri: str
+    totp_enabled: bool
+
+
+class TotpConfirmRequest(BaseModel):
+    """Confirmation TOTP code to activate 2FA."""
+
+    totp_code: str = Field(min_length=6, max_length=12)

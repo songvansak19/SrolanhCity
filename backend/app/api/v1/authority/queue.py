@@ -22,6 +22,12 @@ from app.core.media import (
     MediaPayloadTooLargeError,
     decode_base64_image,
 )
+from app.core.permissions import (
+    agency_scope_clause,
+    assert_staff_report_scope,
+    effective_staff_province,
+    resolve_staff_agency,
+)
 from app.db.models.audit import AuditLog
 from app.db.models.report import Report, ReportPhoto, ReportTimelineEntry
 from app.db.session import get_db
@@ -49,11 +55,16 @@ StaffUser = Annotated[TokenClaims, Depends(_STAFF_GUARD)]
 
 @router.get("/queue", response_model=StaffQueueResponse)
 async def get_authority_queue(
+    request: Request,
     db: DbSession,
-    _staff: StaffUser,
+    staff: StaffUser,
     province_code: str | None = None,
 ) -> StaffQueueResponse:
     """Return open reports sorted by `priority_raw DESC, affected_citizens DESC`."""
+    scoped_province = effective_staff_province(staff, province_code, path=request.url.path)
+    staff_agency = await resolve_staff_agency(db, staff)
+    agency_filter = agency_scope_clause(staff, staff_agency=staff_agency)
+
     resolved_status = ReportStatusEnum.RESOLVED.value
     counts_stmt = sa.select(
         sa.func.count(sa.case((Report.status != resolved_status, 1))).label("pending_count"),
@@ -70,8 +81,10 @@ async def get_authority_queue(
         ).label("critical_p5_count"),
         sa.func.count(sa.case((Report.status == resolved_status, 1))).label("resolved_count"),
     )
-    if province_code:
-        counts_stmt = counts_stmt.where(Report.province_code == province_code)
+    if scoped_province:
+        counts_stmt = counts_stmt.where(Report.province_code == scoped_province)
+    if agency_filter is not None:
+        counts_stmt = counts_stmt.where(agency_filter)
 
     counts_row = (await db.execute(counts_stmt)).first()
     pending_count = int(counts_row[0] or 0) if counts_row is not None else 0
@@ -88,8 +101,10 @@ async def get_authority_queue(
         .where(Report.status != resolved_status)
         .order_by(Report.priority_raw.desc(), Report.affected_citizens.desc())
     )
-    if province_code:
-        stmt = stmt.where(Report.province_code == province_code)
+    if scoped_province:
+        stmt = stmt.where(Report.province_code == scoped_province)
+    if agency_filter is not None:
+        stmt = stmt.where(agency_filter)
 
     rows = list((await db.execute(stmt)).scalars().all())
     open_items = [
@@ -114,6 +129,7 @@ async def get_authority_queue(
 async def dispatch_crew(
     report_id: str,
     payload: DispatchCrewRequest,
+    request: Request,
     db: DbSession,
     staff: StaffUser,
 ) -> ReportResponse:
@@ -130,6 +146,9 @@ async def dispatch_crew(
     row = (await db.execute(stmt)).scalar_one_or_none()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
+
+    staff_agency = await resolve_staff_agency(db, staff)
+    assert_staff_report_scope(staff, row, staff_agency=staff_agency, path=request.url.path)
 
     now = datetime.now(UTC)
     row.status = ReportStatusEnum.CREW_DISPATCHED.value
@@ -186,6 +205,9 @@ async def resolve_report_with_proof(
     row = (await db.execute(stmt)).scalar_one_or_none()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
+
+    staff_agency = await resolve_staff_agency(db, staff)
+    assert_staff_report_scope(staff, row, staff_agency=staff_agency, path=request.url.path)
 
     app_settings = getattr(request.app.state, "settings", None) or get_settings()
     uploaded_after_key: str | None = None
