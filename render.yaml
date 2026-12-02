@@ -12,8 +12,28 @@ services:
         value: production
       - key: DEBUG
         value: "false"
+      - key: INTEGRITY_MODE
+        value: strict
+      - key: RUN_MIGRATIONS_ON_START
+        value: "true"
+      - key: SEED_DEMO_REPORTS
+        value: "true"
+      - key: PHOTO_LEGACY_INLINE
+        value: "true"
+      - key: LOG_JSON
+        value: "true"
       - key: DATABASE_URL
-        value: sqlite+aiosqlite:///./srolanhcity.db
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: S3_BUCKET_NAME
+        sync: false
+      - key: S3_REGION
+        sync: false
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: GEMINI_API_KEY
