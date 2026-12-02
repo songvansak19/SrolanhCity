@@ -103,10 +103,8 @@ class _MainShellState extends State<MainShell> {
                   for (var i = 0; i < pages.length; i++)
                     AnimatedOpacity(
                       opacity: _index == i ? 1.0 : 0.0,
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
+                      duration: reduceMotion ? Duration.zero : AppMotion.fast,
+                      curve: AppMotion.easeOut,
                       child: pages[i],
                     ),
                 ],

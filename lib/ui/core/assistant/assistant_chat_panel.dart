@@ -1,11 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/help/assistant_actions.dart';
 import '../../features/help/assistant_chat_view.dart';
 import '../../features/help/help_center_page.dart';
 import '../l10n.dart';
 import '../report_scope.dart';
 import '../theme.dart';
+import '../widgets/motion.dart';
 import 'assistant_scope.dart';
 
 const double _wideChatPanelBreakpoint = 600.0;
@@ -35,6 +37,14 @@ Future<void> showAssistantChatPanel({
         isScrollControlled: true,
         useSafeArea: true,
         backgroundColor: Colors.transparent,
+        sheetAnimationStyle: reduceMotion
+            ? AnimationStyle.noAnimation
+            : const AnimationStyle(
+                duration: AppMotion.sheet,
+                reverseDuration: AppMotion.routeReverse,
+                curve: AppMotion.drawer,
+                reverseCurve: AppMotion.easeOut,
+              ),
         builder: (sheetCtx) {
           final bottomInset = MediaQuery.viewInsetsOf(sheetCtx).bottom;
           final availableHeight = MediaQuery.sizeOf(sheetCtx).height;
@@ -72,7 +82,7 @@ Future<void> showAssistantChatPanel({
         barrierColor: Colors.black.withValues(alpha: 0.22),
         transitionDuration: reduceMotion
             ? Duration.zero
-            : const Duration(milliseconds: 220),
+            : AppMotion.standard,
         pageBuilder: (dialogCtx, _, _) {
           final bottomInset = MediaQuery.viewInsetsOf(dialogCtx).bottom;
           return SafeArea(
@@ -118,15 +128,24 @@ Future<void> showAssistantChatPanel({
           );
         },
         transitionBuilder: (dialogCtx, animation, _, child) {
-          if (reduceMotion) return child;
+          final fade = FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animation,
+              curve: AppMotion.easeOut,
+              reverseCurve: AppMotion.easeOut,
+            ),
+            child: child,
+          );
+          if (reduceMotion) return fade;
           final curved = CurvedAnimation(
             parent: animation,
-            curve: Curves.easeOutCubic,
+            curve: AppMotion.easeOut,
+            reverseCurve: AppMotion.easeOut,
           );
           return FadeTransition(
             opacity: curved,
             child: ScaleTransition(
-              scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+              scale: Tween<double>(begin: 0.95, end: 1.0).animate(curved),
               alignment: alignLeft
                   ? Alignment.bottomLeft
                   : Alignment.bottomRight,
@@ -211,7 +230,7 @@ class _AssistantPanelContent extends StatelessWidget {
                           'ជំនួយការ SrolanhCity',
                           'SrolanhCity Assistant',
                         ),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
@@ -356,6 +375,7 @@ class _AssistantPanelContent extends StatelessWidget {
               IconButton(
                 key: const Key('assistant-panel-close-btn'),
                 tooltip: tr.primary('បិទ', 'Close'),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(Icons.close_rounded, color: AppColors.ink),
                 onPressed: () {
                   HapticFeedback.selectionClick();
@@ -365,6 +385,8 @@ class _AssistantPanelContent extends StatelessWidget {
             ],
           ),
         ),
+        const Divider(height: 1, color: AppColors.border),
+        _AssistantSosHotlinesBar(tr: tr),
         const Divider(height: 1, color: AppColors.border),
         Expanded(
           child: AssistantChatView(
@@ -378,6 +400,216 @@ class _AssistantPanelContent extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SosHotlineSpec {
+  const _SosHotlineSpec({
+    required this.keyValue,
+    required this.number,
+    required this.khmerName,
+    required this.englishName,
+    required this.khmerChipLabel,
+    required this.englishChipLabel,
+    required this.icon,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    this.borderColor,
+  });
+
+  final String keyValue;
+  final String number;
+  final String khmerName;
+  final String englishName;
+  final String khmerChipLabel;
+  final String englishChipLabel;
+  final IconData icon;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final Color? borderColor;
+}
+
+class _AssistantSosHotlinesBar extends StatelessWidget {
+  const _AssistantSosHotlinesBar({required this.tr});
+
+  final Bilingual tr;
+
+  static const _hotlines = <_SosHotlineSpec>[
+    _SosHotlineSpec(
+      keyValue: 'assistant-hotline-117',
+      number: '117',
+      khmerName: 'ប៉ូលិសសង្គ្រោះបន្ទាន់ (SOS)',
+      englishName: 'Emergency Police (SOS)',
+      khmerChipLabel: 'SOS 117 ប៉ូលិស',
+      englishChipLabel: 'SOS 117 Police',
+      icon: Icons.sos_rounded,
+      backgroundColor: AppColors.danger,
+      foregroundColor: Colors.white,
+    ),
+    _SosHotlineSpec(
+      keyValue: 'assistant-hotline-118',
+      number: '118',
+      khmerName: 'ពន្លត់អគ្គិភ័យ',
+      englishName: 'Fire Rescue',
+      khmerChipLabel: '118 ពន្លត់អគ្គិភ័យ',
+      englishChipLabel: '118 Fire',
+      icon: Icons.local_fire_department_rounded,
+      backgroundColor: AppColors.dangerSoft,
+      foregroundColor: Color(0xFF8F1B16),
+      borderColor: Color(0xFFF3B5B1),
+    ),
+    _SosHotlineSpec(
+      keyValue: 'assistant-hotline-119',
+      number: '119',
+      khmerName: 'រថយន្តសង្គ្រោះបន្ទាន់',
+      englishName: 'Ambulance',
+      khmerChipLabel: '119 សង្គ្រោះ',
+      englishChipLabel: '119 Med',
+      icon: Icons.medical_services_outlined,
+      backgroundColor: AppColors.dangerSoft,
+      foregroundColor: Color(0xFF8F1B16),
+      borderColor: Color(0xFFF3B5B1),
+    ),
+    _SosHotlineSpec(
+      keyValue: 'assistant-hotline-1298',
+      number: '1298',
+      khmerName: 'អគ្គិសនីកម្ពុជា (EDC)',
+      englishName: 'EDC Power',
+      khmerChipLabel: '1298 EDC',
+      englishChipLabel: '1298 EDC',
+      icon: Icons.bolt_rounded,
+      backgroundColor: AppColors.saffronSoft,
+      foregroundColor: Color(0xFF8A4300),
+      borderColor: Color(0xFFF0D090),
+    ),
+    _SosHotlineSpec(
+      keyValue: 'assistant-hotline-1190',
+      number: '1190',
+      khmerName: 'ក្រសួងសាធារណការ និងដឹកជញ្ជូន (MPWT)',
+      englishName: 'MPWT Roads',
+      khmerChipLabel: '1190 ផ្លូវថ្នល់',
+      englishChipLabel: '1190 Roads',
+      icon: Icons.add_road_rounded,
+      backgroundColor: AppColors.tealSoft,
+      foregroundColor: AppColors.tealDark,
+      borderColor: Color(0xFFA7DFD2),
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    return Container(
+      color: AppColors.paper,
+      padding: const EdgeInsets.fromLTRB(14, 8, 0, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Text(
+              tr.primary('SOS & លេខបន្ទាន់កម្ពុជា', 'SOS & Cambodia Hotlines'),
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.muted,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(right: 14),
+            child: Row(
+              children: [
+                for (var i = 0; i < _hotlines.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  _SosHotlineChip(
+                    spec: _hotlines[i],
+                    tr: tr,
+                    onTap: () => AssistantActions.callHotline(
+                      number: _hotlines[i].number,
+                      khmerName: _hotlines[i].khmerName,
+                      englishName: _hotlines[i].englishName,
+                      tr: tr,
+                      messenger: messenger,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SosHotlineChip extends StatelessWidget {
+  const _SosHotlineChip({
+    required this.spec,
+    required this.tr,
+    required this.onTap,
+  });
+
+  final _SosHotlineSpec spec;
+  final Bilingual tr;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = tr.primary(spec.khmerChipLabel, spec.englishChipLabel);
+    final semanticName = tr.primary(
+      'ហៅ ${spec.khmerName} ${spec.number}',
+      'Call ${spec.englishName} ${spec.number}',
+    );
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: semanticName,
+      child: PressableScale(
+        pressedScale: 0.96,
+        duration: AppMotion.press,
+        child: Material(
+          color: spec.backgroundColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+            side: spec.borderColor != null
+                ? BorderSide(color: spec.borderColor!)
+                : BorderSide.none,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: Key(spec.keyValue),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(spec.icon, size: 15, color: spec.foregroundColor),
+                    const SizedBox(width: 5),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: spec.foregroundColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

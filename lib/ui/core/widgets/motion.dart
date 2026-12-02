@@ -1,5 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
+/// Shared motion tokens for SrolanhCity, grounded in strong ease-out
+/// entrances/exits and crisp drawer/morph curves.
+class AppMotion {
+  const AppMotion._();
+
+  /// Strong UI ease-out for entering and exiting elements.
+  static const Curve easeOut = Cubic(0.23, 1.0, 0.32, 1.0);
+
+  /// Strong ease-in-out for on-screen morphing and sliding indicators.
+  static const Curve easeInOut = Cubic(0.77, 0.0, 0.175, 1.0);
+
+  /// Crisp iOS/drawer-like curve for modal sheets and slide-up routes.
+  static const Curve drawer = Cubic(0.32, 0.72, 0.0, 1.0);
+
+  static const Duration press = Duration(milliseconds: 120);
+  static const Duration fast = Duration(milliseconds: 180);
+  static const Duration standard = Duration(milliseconds: 240);
+  static const Duration route = Duration(milliseconds: 260);
+  static const Duration routeReverse = Duration(milliseconds: 210);
+  static const Duration sheet = Duration(milliseconds: 280);
+}
+
 /// App-wide subtle shared-axis slide + fade route transition respecting
 /// OS reduced-motion preferences (`MediaQuery.disableAnimationsOf`).
 class SrolanhPageTransitionsBuilder extends PageTransitionsBuilder {
@@ -13,25 +35,27 @@ class SrolanhPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    final fade = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: animation,
+        curve: const Interval(0.0, 0.75, curve: AppMotion.easeOut),
+        reverseCurve: AppMotion.easeOut,
+      ),
+    );
+
     if (MediaQuery.disableAnimationsOf(context)) {
-      return child;
+      return FadeTransition(opacity: fade, child: child);
     }
 
     final curved = CurvedAnimation(
       parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
+      curve: AppMotion.easeOut,
+      reverseCurve: AppMotion.easeOut,
     );
     final slide = Tween<Offset>(
       begin: const Offset(0.05, 0.0),
       end: Offset.zero,
     ).animate(curved);
-    final fade = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: animation,
-        curve: const Interval(0.0, 0.72, curve: Curves.easeOut),
-      ),
-    );
 
     return FadeTransition(
       opacity: fade,
@@ -44,46 +68,51 @@ class SrolanhPageTransitionsBuilder extends PageTransitionsBuilder {
 class SrolanhSlideUpRoute<T> extends PageRouteBuilder<T> {
   SrolanhSlideUpRoute({required WidgetBuilder builder, super.settings})
     : super(
-        transitionDuration: const Duration(milliseconds: 260),
-        reverseTransitionDuration: const Duration(milliseconds: 210),
+        transitionDuration: AppMotion.route,
+        reverseTransitionDuration: AppMotion.routeReverse,
         pageBuilder: (context, animation, secondaryAnimation) =>
             builder(context),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final fade = Tween<double>(begin: 0.0, end: 1.0).animate(
+            CurvedAnimation(
+              parent: animation,
+              curve: const Interval(0.0, 0.65, curve: AppMotion.easeOut),
+              reverseCurve: AppMotion.easeOut,
+            ),
+          );
           if (MediaQuery.disableAnimationsOf(context)) {
-            return child;
+            return FadeTransition(opacity: fade, child: child);
           }
           final curved = CurvedAnimation(
             parent: animation,
-            curve: Curves.easeOutCubic,
-            reverseCurve: Curves.easeInCubic,
+            curve: AppMotion.drawer,
+            reverseCurve: AppMotion.easeOut,
           );
           return FadeTransition(
-            opacity: Tween<double>(begin: 0.0, end: 1.0).animate(
-              CurvedAnimation(
-                parent: animation,
-                curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
-              ),
-            ),
+            opacity: fade,
             child: SlideTransition(
               position: Tween<Offset>(
-                begin: const Offset(0.0, 0.08),
+                begin: const Offset(0.0, 0.06),
                 end: Offset.zero,
               ).animate(curved),
-              child: child,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.97, end: 1.0).animate(curved),
+                child: child,
+              ),
             ),
           );
         },
       );
 }
 
-/// Tactile press-scale micro-interaction (`1.0 → 0.96`) for hero CTAs,
-/// quick-report tiles, and the center `+` FAB.
+/// Tactile press-scale micro-interaction (`1.0 → 0.97`) for hero CTAs,
+/// banner cards, quick-report tiles, and the center `+` FAB.
 class PressableScale extends StatefulWidget {
   const PressableScale({
     super.key,
     required this.child,
-    this.pressedScale = 0.96,
-    this.duration = const Duration(milliseconds: 110),
+    this.pressedScale = 0.97,
+    this.duration = AppMotion.press,
   });
 
   final Widget child;
@@ -113,7 +142,7 @@ class _PressableScaleState extends State<PressableScale> {
       child: AnimatedScale(
         scale: (!reduceMotion && _pressed) ? widget.pressedScale : 1.0,
         duration: reduceMotion ? Duration.zero : widget.duration,
-        curve: Curves.easeOutCubic,
+        curve: AppMotion.easeOut,
         child: widget.child,
       ),
     );
@@ -121,12 +150,12 @@ class _PressableScaleState extends State<PressableScale> {
 }
 
 /// Finite one-shot fade + gentle upward entrance animation for cards & sections.
-/// Instant when reduced-motion is active and always settles cleanly in tests.
+/// Drops vertical movement when reduced-motion is active and settles cleanly in tests.
 class FadeSlideEntrance extends StatelessWidget {
   const FadeSlideEntrance({
     super.key,
     required this.child,
-    this.duration = const Duration(milliseconds: 240),
+    this.duration = AppMotion.standard,
     this.verticalOffset = 10.0,
   });
 
@@ -142,7 +171,7 @@ class FadeSlideEntrance extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0.0, end: 1.0),
       duration: duration,
-      curve: Curves.easeOutCubic,
+      curve: AppMotion.easeOut,
       builder: (context, value, content) => Opacity(
         opacity: value,
         child: Transform.translate(

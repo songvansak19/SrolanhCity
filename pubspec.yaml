@@ -75,6 +75,7 @@ flutter:
     - assets/streetlight.jpg
     - assets/drain.jpg
     - assets/trash.jpg
+    - assets/banners/
 
   fonts:
     - family: KantumruyPro
