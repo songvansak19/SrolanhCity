@@ -255,33 +255,88 @@ class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
               ),
             ),
             Center(
-              child: AnimatedBuilder(
-                animation: controller,
-                builder: (context, _) {
-                  double page = _currentPage.toDouble();
-                  if (controller.hasClients &&
-                      controller.position.haveDimensions) {
-                    page = controller.page ?? _currentPage.toDouble();
+              child: Focus(
+                onKeyEvent: (_, event) {
+                  if (event is! KeyDownEvent) return KeyEventResult.ignored;
+                  if (event.logicalKey == LogicalKeyboardKey.arrowRight &&
+                      _currentPage < items.length - 1) {
+                    _jumpOrAnimateTo(_currentPage + 1, reduceMotion);
+                    return KeyEventResult.handled;
                   }
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < items.length; i++)
-                        _BannerPillDot(
-                          key: Key('home-banner-dot-$i'),
-                          activeProgress: reduceMotion
-                              ? (i == _currentPage ? 1.0 : 0.0)
-                              : (1.0 - (page - i).abs()).clamp(0.0, 1.0),
-                          selected: i == _currentPage,
-                          label: widget.tr.primary(
-                            'ផ្ទាំង ${i + 1} នៃ ${items.length}',
-                            'Banner ${i + 1} of ${items.length}',
-                          ),
-                          onTap: () => _jumpOrAnimateTo(i, reduceMotion),
-                        ),
-                    ],
-                  );
+                  if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
+                      _currentPage > 0) {
+                    _jumpOrAnimateTo(_currentPage - 1, reduceMotion);
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
                 },
+                child: Semantics(
+                  label: widget.tr.primary(
+                    'ផ្ទាំងផ្សព្វផ្សាយ',
+                    'Promo banners',
+                  ),
+                  value: widget.tr.primary(
+                    '${_currentPage + 1} នៃ ${items.length}',
+                    '${_currentPage + 1} of ${items.length}',
+                  ),
+                  increasedValue: _currentPage < items.length - 1
+                      ? widget.tr.primary(
+                          '${_currentPage + 2} នៃ ${items.length}',
+                          '${_currentPage + 2} of ${items.length}',
+                        )
+                      : null,
+                  decreasedValue: _currentPage > 0
+                      ? widget.tr.primary(
+                          '$_currentPage នៃ ${items.length}',
+                          '$_currentPage of ${items.length}',
+                        )
+                      : null,
+                  onIncrease: _currentPage < items.length - 1
+                      ? () => _jumpOrAnimateTo(_currentPage + 1, reduceMotion)
+                      : null,
+                  onDecrease: _currentPage > 0
+                      ? () => _jumpOrAnimateTo(_currentPage - 1, reduceMotion)
+                      : null,
+                  onTap: () => _jumpOrAnimateTo(
+                    (_currentPage + 1) % items.length,
+                    reduceMotion,
+                  ),
+                  child: ExcludeSemantics(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 96,
+                        minHeight: 48,
+                      ),
+                      child: AnimatedBuilder(
+                        animation: controller,
+                        builder: (context, _) {
+                          double page = _currentPage.toDouble();
+                          if (controller.hasClients &&
+                              controller.position.haveDimensions) {
+                            page = controller.page ?? _currentPage.toDouble();
+                          }
+                          return Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              for (var i = 0; i < items.length; i++)
+                                _BannerPillDot(
+                                  key: Key('home-banner-dot-$i'),
+                                  activeProgress: reduceMotion
+                                      ? (i == _currentPage ? 1.0 : 0.0)
+                                      : (1.0 - (page - i).abs()).clamp(
+                                          0.0,
+                                          1.0,
+                                        ),
+                                  onTap: () => _jumpOrAnimateTo(i, reduceMotion),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
@@ -526,44 +581,32 @@ class _BannerPillDot extends StatelessWidget {
   const _BannerPillDot({
     super.key,
     required this.activeProgress,
-    required this.selected,
-    required this.label,
     required this.onTap,
   });
 
   final double activeProgress;
-  final bool selected;
-  final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final width = lerpDouble(7.0, 26.0, activeProgress)!;
+    final width = lerpDouble(7.0, 24.0, activeProgress)!;
     final color = Color.lerp(
       const Color(0xFF8C867B),
       AppColors.teal,
       activeProgress,
     )!;
 
-    return Semantics(
-      button: true,
-      selected: selected,
-      excludeSemantics: true,
-      label: label,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const StadiumBorder(),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          child: Center(
-            child: Container(
-              width: width,
-              height: 7,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 14),
+        child: Container(
+          width: width,
+          height: 7,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(999),
           ),
         ),
       ),
