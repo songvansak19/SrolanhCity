@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme.dart';
 
-/// Subtle, continuous 60fps Khmer + JAKI atmospheric background for [WelcomePage].
+/// Seamless, zero-rebuild 60fps Khmer + JAKI atmospheric background for [WelcomePage].
 ///
-/// Renders slow-drifting pastel waves, a soft Phnom Penh horizon silhouette
-/// (Independence Monument + sugar palms), and gentle floating civic map pins
-/// using the exact carousel color palette (`#DFF4EE`, `#FCEBD0`, `#DDF0F2`).
-/// Automatically freezes at a calm static frame under reduced motion or widget
-/// tests so `pumpAndSettle()` never hangs.
+/// Uses `CustomPainter(repaint: animation)` with integer-harmonic waves,
+/// smooth cubic Bézier Mekong ribbons, filled curved-frond Khmer sugar palms,
+/// an arched Independence Monument silhouette, seamless edge-to-edge clouds,
+/// and subtle rising dawn light motes. Freezes cleanly at `phase = 0.25` under
+/// reduced motion or widget tests so `pumpAndSettle()` never hangs.
 class WelcomeKhmerBackdrop extends StatefulWidget {
   const WelcomeKhmerBackdrop({super.key, this.forceAnimateForTest = false});
 
@@ -66,195 +66,261 @@ class _WelcomeKhmerBackdropState extends State<WelcomeKhmerBackdrop>
   @override
   Widget build(BuildContext context) {
     return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) {
-          return CustomPaint(
-            painter: _WelcomeKhmerBackdropPainter(phase: _controller.value),
-            isComplex: true,
-            willChange: _controller.isAnimating,
-          );
-        },
+      child: CustomPaint(
+        painter: _WelcomeKhmerBackdropPainter(animation: _controller),
+        isComplex: true,
+        willChange: _controller.isAnimating,
       ),
     );
   }
 }
 
 class _WelcomeKhmerBackdropPainter extends CustomPainter {
-  const _WelcomeKhmerBackdropPainter({required this.phase});
+  _WelcomeKhmerBackdropPainter({required Animation<double> animation})
+    : _animation = animation,
+      super(repaint: animation);
 
-  final double phase;
+  final Animation<double> _animation;
+
+  final Paint _basePaint = Paint()..color = AppColors.paper;
+  final Paint _cloudPaintA = Paint()
+    ..color = Colors.white.withValues(alpha: 0.78);
+  final Paint _cloudPaintB = Paint()
+    ..color = const Color(0xFFDDF0F2).withValues(alpha: 0.62);
+  final Paint _monumentPaint = Paint()
+    ..color = AppColors.teal.withValues(alpha: 0.11);
+  final Paint _monumentPortalPaint = Paint()
+    ..color = AppColors.paper.withValues(alpha: 0.72);
+  final Paint _palmTealPaint = Paint()
+    ..color = AppColors.teal.withValues(alpha: 0.11);
+  final Paint _palmSaffronPaint = Paint()
+    ..color = AppColors.saffron.withValues(alpha: 0.16);
+  final Paint _wavePaintSky = Paint()
+    ..color = const Color(0xFFDDF0F2).withValues(alpha: 0.62);
+  final Paint _wavePaintMint = Paint()
+    ..color = const Color(0xFFDFF4EE).withValues(alpha: 0.72);
+  final Paint _wavePaintSaffron = Paint()
+    ..color = const Color(0xFFFCEBD0).withValues(alpha: 0.68);
+  final Paint _moteTealPaint = Paint()
+    ..color = AppColors.teal.withValues(alpha: 0.16);
+  final Paint _moteSaffronPaint = Paint()
+    ..color = AppColors.saffron.withValues(alpha: 0.28);
+  final Paint _haloPaint = Paint()
+    ..color = Colors.white.withValues(alpha: 0.45);
+
+  Size? _cachedGlowSize;
+  Shader? _mintGlowShader;
+  Shader? _saffronGlowShader;
+
+  void _ensureGlowShaders(Size size) {
+    if (_cachedGlowSize == size &&
+        _mintGlowShader != null &&
+        _saffronGlowShader != null) {
+      return;
+    }
+    _cachedGlowSize = size;
+    final glowRect = Rect.fromCircle(
+      center: Offset.zero,
+      radius: size.longestSide * 0.62,
+    );
+    _mintGlowShader = RadialGradient(
+      colors: [
+        const Color(0xFFDFF4EE).withValues(alpha: 0.85),
+        AppColors.paper.withValues(alpha: 0.0),
+      ],
+    ).createShader(glowRect);
+    _saffronGlowShader = RadialGradient(
+      colors: [
+        const Color(0xFFFCEBD0).withValues(alpha: 0.78),
+        AppColors.paper.withValues(alpha: 0.0),
+      ],
+    ).createShader(glowRect);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
+    final phase = _animation.value;
     final theta = phase * math.pi * 2;
+    final rect = Offset.zero & size;
 
-    // Warm Ivory base + soft atmospheric mint/saffron radial washes.
-    canvas.drawRect(rect, Paint()..color = AppColors.paper);
+    canvas.drawRect(rect, _basePaint);
+    _ensureGlowShaders(size);
 
-    final topGlow = Paint()
-      ..shader = RadialGradient(
-        center: Alignment(
-          -0.35 + (math.sin(theta) * 0.12),
-          -0.85 + (math.cos(theta) * 0.06),
-        ),
-        radius: 1.05,
-        colors: [
-          const Color(0xFFDFF4EE).withValues(alpha: 0.78),
-          AppColors.paper.withValues(alpha: 0.0),
-        ],
-      ).createShader(rect);
-    canvas.drawRect(rect, topGlow);
+    // 1. Pre-built radial atmospheric glows translated smoothly (zero shader allocs/frame).
+    final glowRadius = size.longestSide * 0.62;
+    canvas.save();
+    canvas.translate(
+      size.width * 0.28 + math.sin(theta) * 28,
+      size.height * 0.14 + math.cos(theta) * 16,
+    );
+    canvas.drawCircle(
+      Offset.zero,
+      glowRadius,
+      Paint()..shader = _mintGlowShader,
+    );
+    canvas.restore();
 
-    final bottomGlow = Paint()
-      ..shader = RadialGradient(
-        center: Alignment(
-          0.45 - (math.sin(theta) * 0.12),
-          0.88 + (math.cos(theta) * 0.05),
-        ),
-        radius: 1.0,
-        colors: [
-          const Color(0xFFFCEBD0).withValues(alpha: 0.72),
-          AppColors.paper.withValues(alpha: 0.0),
-        ],
-      ).createShader(rect);
-    canvas.drawRect(rect, bottomGlow);
+    canvas.save();
+    canvas.translate(
+      size.width * 0.78 - math.sin(theta) * 28,
+      size.height * 0.84 + math.cos(theta) * 14,
+    );
+    canvas.drawCircle(
+      Offset.zero,
+      glowRadius,
+      Paint()..shader = _saffronGlowShader,
+    );
+    canvas.restore();
 
-    // Subtle drifting clouds in the upper sky.
+    // Subtle breathing halo behind the center logo crest.
+    final haloRadius =
+        (size.width * 0.28).clamp(90.0, 140.0) * (1.0 + math.sin(theta) * 0.04);
+    canvas.drawCircle(
+      Offset(size.width * 0.5, size.height * 0.31),
+      haloRadius,
+      _haloPaint,
+    );
+
+    // 2. Seamless full-span drifting clouds (exact loop at phase 0.0 == 1.0).
+    final cloudSpan = size.width + 200;
     _drawCloud(
       canvas,
       Offset(
-        ((size.width * 0.18 + phase * size.width * 0.35) % (size.width + 120)) -
-            60,
-        size.height * 0.13,
+        ((size.width * 0.18 + phase * cloudSpan) % cloudSpan) - 100,
+        size.height * 0.12 + math.sin(theta) * 3,
       ),
-      width: 84,
-      color: Colors.white.withValues(alpha: 0.7),
+      width: 90,
+      paint: _cloudPaintA,
     );
     _drawCloud(
       canvas,
       Offset(
-        ((size.width * 0.68 + phase * size.width * 0.22) % (size.width + 140)) -
-            70,
-        size.height * 0.21,
+        ((size.width * 0.72 + phase * cloudSpan) % cloudSpan) - 100,
+        size.height * 0.19 + math.cos(theta) * 3,
       ),
-      width: 66,
-      color: const Color(0xFFDDF0F2).withValues(alpha: 0.55),
+      width: 68,
+      paint: _cloudPaintB,
     );
 
-    // Low-opacity Phnom Penh horizon silhouette (Independence Monument + palms)
-    // placed in the lower-middle band so foreground text keeps high contrast.
-    final horizonY = size.height * 0.74;
+    // 3. Refined curved-eave Independence Monument & filled Khmer sugar palms.
+    final horizonY = size.height * 0.76;
+    final scale = (size.width / 390).clamp(0.85, 1.25);
     _drawMonumentSilhouette(
       canvas,
       centerX: size.width * 0.16,
       baseY: horizonY,
-      scale: (size.width / 390).clamp(0.85, 1.25),
-      color: AppColors.teal.withValues(alpha: 0.09),
+      scale: scale,
     );
-    _drawPalmSilhouette(
+    _drawFilledPalm(
       canvas,
-      base: Offset(size.width * 0.87, horizonY + 8),
-      height: 74,
-      sway: math.sin(theta) * 3.2,
-      color: AppColors.teal.withValues(alpha: 0.09),
+      base: Offset(size.width * 0.88, horizonY + 12),
+      height: 84 * scale,
+      sway: math.sin(theta) * 3.4 + math.sin(theta * 2) * 1.1,
+      paint: _palmTealPaint,
     );
-    _drawPalmSilhouette(
+    _drawFilledPalm(
       canvas,
-      base: Offset(size.width * 0.78, horizonY + 12),
-      height: 52,
-      sway: math.cos(theta) * 2.4,
-      color: AppColors.saffron.withValues(alpha: 0.14),
-    );
-
-    // Layered drifting pastel waves matching carousel palette.
-    _drawWave(
-      canvas,
-      size,
-      baseY: size.height * 0.75,
-      amplitude: 16,
-      phaseShift: theta,
-      color: const Color(0xFFDDF0F2).withValues(alpha: 0.55),
-    );
-    _drawWave(
-      canvas,
-      size,
-      baseY: size.height * 0.81,
-      amplitude: 13,
-      phaseShift: -theta + 1.6,
-      color: const Color(0xFFDFF4EE).withValues(alpha: 0.62),
-    );
-    _drawWave(
-      canvas,
-      size,
-      baseY: size.height * 0.88,
-      amplitude: 11,
-      phaseShift: theta * 1.1 + 3.1,
-      color: const Color(0xFFFCEBD0).withValues(alpha: 0.58),
+      base: Offset(size.width * 0.79, horizonY + 16),
+      height: 58 * scale,
+      sway: math.cos(theta) * 2.5 + math.sin(theta * 2) * 0.8,
+      paint: _palmSaffronPaint,
     );
 
-    // Gentle floating civic map pins along outer margins (never behind text).
-    _drawFloatingPin(
+    // 4. Smooth cubic Bezier Mekong pastel river ribbons (integer harmonics).
+    _drawBezierWave(
       canvas,
-      Offset(size.width * 0.11, size.height * 0.34 + math.sin(theta) * 7),
-      radius: 10,
-      fillColor: AppColors.teal.withValues(alpha: 0.16),
-      dotColor: AppColors.saffron.withValues(alpha: 0.45),
+      size,
+      baseY: size.height * 0.76,
+      amp1: math.sin(theta) * 14,
+      amp2: math.cos(theta) * 12,
+      paint: _wavePaintSky,
     );
-    _drawFloatingPin(
+    _drawBezierWave(
+      canvas,
+      size,
+      baseY: size.height * 0.82,
+      amp1: math.cos(theta + 1.2) * 13,
+      amp2: -math.sin(theta + 0.6) * 11,
+      paint: _wavePaintMint,
+    );
+    _drawBezierWave(
+      canvas,
+      size,
+      baseY: size.height * 0.89,
+      amp1: -math.sin(theta * 2) * 8,
+      amp2: math.cos(theta) * 10,
+      paint: _wavePaintSaffron,
+    );
+
+    // 5. Whisper-subtle rising dawn bokeh motes along outer margins.
+    _drawMote(
       canvas,
       Offset(
-        size.width * 0.89,
-        size.height * 0.44 + math.cos(theta + 1.2) * 8,
+        size.width * 0.10 + math.sin(theta) * 5,
+        size.height * 0.36 + math.cos(theta) * 8,
       ),
-      radius: 9,
-      fillColor: AppColors.saffron.withValues(alpha: 0.22),
-      dotColor: AppColors.teal.withValues(alpha: 0.35),
+      radius: 4.5,
+      paint: _moteTealPaint,
     );
-    _drawFloatingPin(
+    _drawMote(
       canvas,
       Offset(
-        size.width * 0.14,
-        size.height * 0.61 + math.sin(theta + 2.4) * 6,
+        size.width * 0.90 + math.cos(theta) * 6,
+        size.height * 0.43 + math.sin(theta * 2) * 6,
       ),
-      radius: 8,
-      fillColor: AppColors.teal.withValues(alpha: 0.13),
-      dotColor: Colors.white.withValues(alpha: 0.6),
+      radius: 5.5,
+      paint: _moteSaffronPaint,
+    );
+    _drawMote(
+      canvas,
+      Offset(
+        size.width * 0.14 + math.cos(theta) * 4,
+        size.height * 0.59 + math.sin(theta) * 7,
+      ),
+      radius: 3.8,
+      paint: _moteSaffronPaint,
+    );
+    _drawMote(
+      canvas,
+      Offset(
+        size.width * 0.86 + math.sin(theta) * 4,
+        size.height * 0.29 + math.cos(theta * 2) * 5,
+      ),
+      radius: 4.0,
+      paint: _moteTealPaint,
     );
   }
 
-  void _drawWave(
+  void _drawBezierWave(
     Canvas canvas,
     Size size, {
     required double baseY,
-    required double amplitude,
-    required double phaseShift,
-    required Color color,
+    required double amp1,
+    required double amp2,
+    required Paint paint,
   }) {
-    final path = Path()..moveTo(0, baseY);
-    const steps = 28;
-    for (var i = 0; i <= steps; i++) {
-      final x = (i / steps) * size.width;
-      final y =
-          baseY +
-          math.sin((i / steps) * math.pi * 2.2 + phaseShift) * amplitude;
-      path.lineTo(x, y);
-    }
-    path
+    final path = Path()
+      ..moveTo(0, baseY + amp1 * 0.4)
+      ..cubicTo(
+        size.width * 0.30,
+        baseY - amp1 - 12,
+        size.width * 0.68,
+        baseY + amp2 + 12,
+        size.width,
+        baseY - amp2 * 0.35,
+      )
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(path, Paint()..color = color);
+    canvas.drawPath(path, paint);
   }
 
   void _drawCloud(
     Canvas canvas,
     Offset center, {
     required double width,
-    required Color color,
+    required Paint paint,
   }) {
-    final paint = Paint()..color = color;
     final h = width * 0.32;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
@@ -280,87 +346,135 @@ class _WelcomeKhmerBackdropPainter extends CustomPainter {
     required double centerX,
     required double baseY,
     required double scale,
-    required Color color,
   }) {
-    final paint = Paint()..color = color;
-    // Stepped Khmer lotus monument silhouette
-    final tiers = [
-      (w: 44.0 * scale, h: 10.0 * scale, y: baseY - 10 * scale),
-      (w: 28.0 * scale, h: 24.0 * scale, y: baseY - 34 * scale),
-      (w: 36.0 * scale, h: 10.0 * scale, y: baseY - 44 * scale),
-      (w: 30.0 * scale, h: 10.0 * scale, y: baseY - 54 * scale),
-      (w: 22.0 * scale, h: 10.0 * scale, y: baseY - 64 * scale),
-      (w: 14.0 * scale, h: 10.0 * scale, y: baseY - 74 * scale),
-      (w: 5.0 * scale, h: 12.0 * scale, y: baseY - 86 * scale),
-    ];
-    for (final t in tiers) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(centerX - t.w / 2, t.y, t.w, t.h),
-          Radius.circular(2 * scale),
+    // Stepped Independence Monument base + curved lotus-eave tiers + portal.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          centerX - 24 * scale,
+          baseY - 10 * scale,
+          48 * scale,
+          10 * scale,
         ),
-        paint,
-      );
+        Radius.circular(2 * scale),
+      ),
+      _monumentPaint,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(
+        centerX - 15 * scale,
+        baseY - 36 * scale,
+        30 * scale,
+        26 * scale,
+      ),
+      _monumentPaint,
+    );
+    // Arched inner portal
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          centerX - 4.5 * scale,
+          baseY - 26 * scale,
+          9 * scale,
+          16 * scale,
+        ),
+        Radius.circular(3 * scale),
+      ),
+      _monumentPortalPaint,
+    );
+
+    // 4 curved-eave lotus tiers rising to a spire
+    const tierWidths = [38.0, 31.0, 24.0, 16.0];
+    for (var i = 0; i < tierWidths.length; i++) {
+      final w = tierWidths[i] * scale;
+      final bottom = baseY - (36 + i * 10) * scale;
+      final top = bottom - 9 * scale;
+      final path = Path()
+        ..moveTo(centerX - w / 2, bottom)
+        ..quadraticBezierTo(
+          centerX - w * 0.42,
+          top,
+          centerX - w * 0.28,
+          top,
+        )
+        ..lineTo(centerX + w * 0.28, top)
+        ..quadraticBezierTo(
+          centerX + w * 0.42,
+          top,
+          centerX + w / 2,
+          bottom,
+        )
+        ..close();
+      canvas.drawPath(path, _monumentPaint);
     }
+
+    // Lotus spire pinnacle
+    final spire = Path()
+      ..moveTo(centerX - 4 * scale, baseY - 76 * scale)
+      ..lineTo(centerX, baseY - 92 * scale)
+      ..lineTo(centerX + 4 * scale, baseY - 76 * scale)
+      ..close();
+    canvas.drawPath(spire, _monumentPaint);
   }
 
-  void _drawPalmSilhouette(
+  void _drawFilledPalm(
     Canvas canvas, {
     required Offset base,
     required double height,
     required double sway,
-    required Color color,
+    required Paint paint,
   }) {
-    final trunkPaint = Paint()
-      ..color = color
-      ..strokeWidth = 3.2
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
     final top = Offset(base.dx + sway, base.dy - height);
+    // Tapered curved trunk
     final trunk = Path()
-      ..moveTo(base.dx, base.dy)
+      ..moveTo(base.dx - 3.2, base.dy)
       ..quadraticBezierTo(
-        base.dx + sway * 0.5,
+        base.dx + sway * 0.45 - 2.0,
         base.dy - height * 0.5,
-        top.dx,
+        top.dx - 1.2,
         top.dy,
-      );
-    canvas.drawPath(trunk, trunkPaint);
+      )
+      ..lineTo(top.dx + 1.2, top.dy)
+      ..quadraticBezierTo(
+        base.dx + sway * 0.45 + 2.0,
+        base.dy - height * 0.5,
+        base.dx + 3.2,
+        base.dy,
+      )
+      ..close();
+    canvas.drawPath(trunk, paint);
 
-    final frondPaint = Paint()
-      ..color = color
-      ..strokeWidth = 2.4
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    const angles = [-2.5, -1.9, -1.1, -0.4, 0.3];
+    // Filled curved palm blades
+    const angles = [-2.65, -2.0, -1.25, -0.45, 0.25];
     for (final a in angles) {
+      final len = height * 0.34;
       final tip = Offset(
-        top.dx + math.cos(a) * (height * 0.32),
-        top.dy + math.sin(a) * (height * 0.25) + 6,
+        top.dx + math.cos(a) * len + sway * 0.25,
+        top.dy + math.sin(a) * (len * 0.72) + 7,
       );
-      canvas.drawLine(top, tip, frondPaint);
+      final mid = Offset(
+        (top.dx + tip.dx) * 0.5,
+        (top.dy + tip.dy) * 0.5 - 5,
+      );
+      final blade = Path()
+        ..moveTo(top.dx, top.dy)
+        ..quadraticBezierTo(mid.dx, mid.dy - 4, tip.dx, tip.dy)
+        ..quadraticBezierTo(mid.dx, mid.dy + 3, top.dx, top.dy)
+        ..close();
+      canvas.drawPath(blade, paint);
     }
   }
 
-  void _drawFloatingPin(
+  void _drawMote(
     Canvas canvas,
     Offset center, {
     required double radius,
-    required Color fillColor,
-    required Color dotColor,
+    required Paint paint,
   }) {
-    final pinPaint = Paint()..color = fillColor;
-    final path = Path()
-      ..addOval(Rect.fromCircle(center: center, radius: radius))
-      ..moveTo(center.dx - radius * 0.65, center.dy + radius * 0.5)
-      ..lineTo(center.dx, center.dy + radius * 1.65)
-      ..lineTo(center.dx + radius * 0.65, center.dy + radius * 0.5)
-      ..close();
-    canvas.drawPath(path, pinPaint);
-    canvas.drawCircle(center, radius * 0.38, Paint()..color = dotColor);
+    canvas.drawCircle(center, radius, paint);
   }
 
   @override
   bool shouldRepaint(covariant _WelcomeKhmerBackdropPainter oldDelegate) =>
-      oldDelegate.phase != phase;
+      oldDelegate._animation != _animation;
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'widgets/motion.dart';
@@ -128,14 +129,23 @@ ThemeData buildSrolanhCityTheme() {
     fontFamily: AppFonts.body,
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.paper,
-    pageTransitionsTheme: const PageTransitionsTheme(
+    textSelectionTheme: const TextSelectionThemeData(
+      cursorColor: AppColors.teal,
+      selectionColor: AppColors.tealSoft,
+      selectionHandleColor: AppColors.teal,
+    ),
+    pageTransitionsTheme: PageTransitionsTheme(
       builders: <TargetPlatform, PageTransitionsBuilder>{
-        TargetPlatform.android: SrolanhPageTransitionsBuilder(),
-        TargetPlatform.iOS: SrolanhPageTransitionsBuilder(),
-        TargetPlatform.linux: SrolanhPageTransitionsBuilder(),
-        TargetPlatform.macOS: SrolanhPageTransitionsBuilder(),
-        TargetPlatform.windows: SrolanhPageTransitionsBuilder(),
-        TargetPlatform.fuchsia: SrolanhPageTransitionsBuilder(),
+        TargetPlatform.android: kIsWeb
+            ? const SrolanhNoOpPageTransitionsBuilder()
+            : const SrolanhPageTransitionsBuilder(),
+        TargetPlatform.iOS: kIsWeb
+            ? const SrolanhNoOpPageTransitionsBuilder()
+            : const SrolanhPageTransitionsBuilder(),
+        TargetPlatform.linux: const SrolanhNoOpPageTransitionsBuilder(),
+        TargetPlatform.macOS: const SrolanhNoOpPageTransitionsBuilder(),
+        TargetPlatform.windows: const SrolanhNoOpPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: const SrolanhNoOpPageTransitionsBuilder(),
       },
     ),
     appBarTheme: const AppBarTheme(

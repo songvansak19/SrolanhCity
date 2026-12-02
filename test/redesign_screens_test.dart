@@ -6,8 +6,12 @@ import 'package:srolanhcity/data/repositories/report_repository.dart';
 import 'package:srolanhcity/data/services/local_storage_service.dart';
 import 'package:srolanhcity/ui/core/report_scope.dart';
 import 'package:srolanhcity/ui/core/theme.dart';
+import 'package:srolanhcity/ui/core/widgets/atmospheric_top_backdrop.dart';
+import 'package:srolanhcity/ui/features/alerts/alerts_page.dart';
 import 'package:srolanhcity/ui/features/home/home_page.dart';
+import 'package:srolanhcity/ui/features/profile/edit_profile_page.dart';
 import 'package:srolanhcity/ui/features/profile/profile_page.dart';
+import 'package:srolanhcity/ui/features/shell/main_shell.dart';
 import 'package:srolanhcity/ui/features/welcome/welcome_page.dart';
 import 'package:srolanhcity/ui/features/welcome/widgets/welcome_khmer_backdrop.dart';
 
@@ -43,7 +47,7 @@ Widget _wrapWithRepo(
 
 void main() {
   testWidgets(
-    'WelcomePage renders continuous Khmer backdrop, settles in tests, and animates smoothly when enabled',
+    'WelcomePage renders seamless Khmer backdrop, staggered entrance, and animates smoothly when enabled',
     (tester) async {
       final repo = ReportRepository(storage: _MemoryStorage());
       await repo.hydrate();
@@ -80,7 +84,7 @@ void main() {
   );
 
   testWidgets(
-    'HomePage renders layered atmospheric backdrop, Scrollbar, empty-state CTA, and handles 2.0x scale',
+    'HomePage renders curved Tracking/News backdrop, morphs on tab switch, and handles 2.0x scale',
     (tester) async {
       final repo = ReportRepository(storage: _MemoryStorage());
       await repo.hydrate();
@@ -94,8 +98,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.byType(AtmosphericTopBackdrop), findsOneWidget);
       expect(find.byType(Scrollbar), findsOneWidget);
       expect(find.byKey(const Key('home-banner-pageview')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('home-tab-area-news')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const Key('home-tab-my-reports')));
+      await tester.pumpAndSettle();
+
       expect(tester.takeException(), isNull);
     },
   );
@@ -127,4 +138,90 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'EditProfilePage renders grouped cards, Scrollbar, onDrag keyboard dismiss, and handles 2.0x scale',
+    (tester) async {
+      final repo = ReportRepository(storage: _MemoryStorage());
+      await repo.hydrate();
+
+      await tester.pumpWidget(
+        ReportScope(
+          repository: repo,
+          child: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              textScaler: TextScaler.linear(2.0),
+            ),
+            child: MaterialApp(
+              theme: buildSrolanhCityTheme(),
+              home: const EditProfilePage(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AtmosphericTopBackdrop), findsOneWidget);
+      expect(find.byType(Scrollbar), findsOneWidget);
+      expect(find.byKey(const Key('edit-change-photo-btn')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('edit-province-picker-btn')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byKey(const Key('edit-province-picker-btn')), findsOneWidget);
+      expect(find.byKey(const Key('save-profile-btn')), findsOneWidget);
+
+      final listView = tester.widget<ListView>(find.byType(ListView));
+      expect(
+        listView.keyboardDismissBehavior,
+        ScrollViewKeyboardDismissBehavior.onDrag,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'AlertsPage renders AtmosphericTopBackdrop, sliding 3-segment filter, and empty state',
+    (tester) async {
+      final repo = ReportRepository(storage: _MemoryStorage());
+      await repo.hydrate();
+      repo.clearAllAlerts();
+
+      await tester.pumpWidget(_wrapWithRepo(repo, const AlertsPage()));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AtmosphericTopBackdrop), findsOneWidget);
+      expect(find.text('មិនមានការជូនដំណឹងនៅក្នុងផ្នែកនេះទេ'), findsOneWidget);
+
+      await tester.tap(find.text('រួចរាល់ · Done'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('MainShell bottom-nav re-tap scrolls Home back to top', (
+    tester,
+  ) async {
+    final repo = ReportRepository(storage: _MemoryStorage());
+    await repo.hydrate();
+
+    await tester.pumpWidget(
+      _wrapWithRepo(repo, const MainShell()),
+    );
+    await tester.pumpAndSettle();
+
+    final homeScroll = find.byType(SingleChildScrollView).first;
+    await tester.drag(homeScroll, const Offset(0, -300));
+    await tester.pumpAndSettle();
+
+    final scrollWidget = tester.widget<SingleChildScrollView>(homeScroll);
+    expect(scrollWidget.controller!.offset, greaterThan(0));
+
+    await tester.tap(find.text('ទំព័រដើម'));
+    await tester.pumpAndSettle();
+
+    expect(scrollWidget.controller!.offset, equals(0.0));
+  });
 }

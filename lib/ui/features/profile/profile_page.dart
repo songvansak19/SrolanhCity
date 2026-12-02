@@ -15,7 +15,9 @@ import 'edit_profile_page.dart';
 import 'my_reports_page.dart';
 
 class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.scrollController});
+
+  final ScrollController? scrollController;
 
   void _showPrivacyDialog(BuildContext context, Bilingual tr) {
     showDialog<void>(
@@ -104,7 +106,9 @@ class ProfilePage extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: Scrollbar(
+          controller: scrollController,
           child: ListView(
+            controller: scrollController,
             padding: EdgeInsets.only(bottom: bottomInset),
             children: [
               // Styled Khmer + JAKI Header Banner overlapping Citizen Avatar

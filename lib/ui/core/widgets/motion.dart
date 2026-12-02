@@ -22,6 +22,20 @@ class AppMotion {
   static const Duration sheet = Duration(milliseconds: 280);
 }
 
+/// Instant page switch with no slide/zoom for web & desktop platforms.
+class SrolanhNoOpPageTransitionsBuilder extends PageTransitionsBuilder {
+  const SrolanhNoOpPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
+}
+
 /// App-wide subtle shared-axis slide + fade route transition respecting
 /// OS reduced-motion preferences (`MediaQuery.disableAnimationsOf`).
 class SrolanhPageTransitionsBuilder extends PageTransitionsBuilder {

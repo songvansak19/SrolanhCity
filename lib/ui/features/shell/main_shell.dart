@@ -27,9 +27,45 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   late int _index = widget.initialIndex;
   late final Set<int> _visitedTabs = {widget.initialIndex};
+  final ScrollController _homeScrollController = ScrollController();
+  final ScrollController _alertsScrollController = ScrollController();
+  final ScrollController _profileScrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _homeScrollController.dispose();
+    _alertsScrollController.dispose();
+    _profileScrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollActiveTabToTop(int index) {
+    final controller = switch (index) {
+      0 => _homeScrollController,
+      2 => _alertsScrollController,
+      3 => _profileScrollController,
+      _ => null,
+    };
+    if (controller == null || !controller.hasClients || controller.offset <= 0) {
+      return;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      controller.jumpTo(0);
+    } else {
+      controller.animateTo(
+        0,
+        duration: AppMotion.standard,
+        curve: AppMotion.easeOut,
+      );
+    }
+  }
 
   void _selectTab(int value) {
-    if (_index != value) HapticFeedback.selectionClick();
+    HapticFeedback.selectionClick();
+    if (_index == value) {
+      _scrollActiveTabToTop(value);
+      return;
+    }
     setState(() {
       _index = value;
       _visitedTabs.add(value);
@@ -58,13 +94,17 @@ class _MainShellState extends State<MainShell> {
     final unreadCount = repo.unreadAlertCount;
 
     final pages = [
-      HomePage(onReport: () => _openReport(), onOpenMap: () => _selectTab(1)),
+      HomePage(
+        scrollController: _homeScrollController,
+        onReport: () => _openReport(),
+        onOpenMap: () => _selectTab(1),
+      ),
       if (_visitedTabs.contains(1))
         MapPage(onBack: () => _selectTab(0))
       else
         const SizedBox.shrink(),
-      const AlertsPage(),
-      const ProfilePage(),
+      AlertsPage(scrollController: _alertsScrollController),
+      ProfilePage(scrollController: _profileScrollController),
     ];
 
     Widget alertsIcon(bool selected) {
