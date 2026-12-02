@@ -13,7 +13,12 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from alembic import command
 from app.config import Settings
 from app.db.base import Base
-from app.db.migrations import get_alembic_config, get_head_revision
+from app.db.migrations import (
+    get_alembic_config,
+    get_current_db_revision,
+    get_head_revision,
+    stamp_baseline_if_pre_alembic,
+)
 from app.db.models.agency import Province
 from app.db.models.report import Report
 from app.db.session import get_db, reset_db_state
@@ -263,3 +268,30 @@ async def test_alembic_postgres_postgis_roundtrip() -> None:
 
     await _run_alembic_downgrade(db_url, "base")
     await _run_alembic_upgrade(db_url, "head")
+
+
+@pytest.mark.asyncio
+async def test_stamp_baseline_if_pre_alembic_and_upgrade(tmp_path: Path) -> None:
+    """Pre-Alembic DB with existing `0001` tables stamps baseline and upgrades cleanly."""
+    db_path = tmp_path / "pre_alembic.db"
+    db_url = f"sqlite+aiosqlite:///{db_path}"
+
+    await _run_alembic_upgrade(db_url, "0001_baseline")
+    engine = create_async_engine(db_url)
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(sa.text("DROP TABLE alembic_version"))
+
+        assert await get_current_db_revision(engine) is None
+        stamped = await stamp_baseline_if_pre_alembic(engine)
+        assert stamped is True
+        assert await get_current_db_revision(engine) == "0001_baseline"
+    finally:
+        await engine.dispose()
+
+    await _run_alembic_upgrade(db_url, "head")
+    engine2 = create_async_engine(db_url)
+    try:
+        assert await get_current_db_revision(engine2) == get_head_revision()
+    finally:
+        await engine2.dispose()
