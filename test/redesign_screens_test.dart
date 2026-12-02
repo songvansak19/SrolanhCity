@@ -9,6 +9,7 @@ import 'package:srolanhcity/ui/core/theme.dart';
 import 'package:srolanhcity/ui/core/widgets/atmospheric_top_backdrop.dart';
 import 'package:srolanhcity/ui/features/alerts/alerts_page.dart';
 import 'package:srolanhcity/ui/features/home/home_page.dart';
+import 'package:srolanhcity/ui/features/news/area_news_page.dart';
 import 'package:srolanhcity/ui/features/profile/edit_profile_page.dart';
 import 'package:srolanhcity/ui/features/profile/profile_page.dart';
 import 'package:srolanhcity/ui/features/shell/main_shell.dart';
@@ -112,7 +113,7 @@ void main() {
   );
 
   testWidgets(
-    'ProfilePage renders curved Khmer header banner, impact card, all 3 sections, and handles 2.0x scale',
+    'ProfilePage renders unified AtmosphericTopBackdrop, completeness & quick actions, impact card, and handles 2.0x scale',
     (tester) async {
       final repo = ReportRepository(storage: _MemoryStorage());
       await repo.hydrate();
@@ -122,19 +123,53 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.byType(AtmosphericTopBackdrop), findsOneWidget);
+      expect(find.byKey(const Key('profile-status-badge')), findsOneWidget);
+      expect(find.byKey(const Key('profile-completeness-card')), findsOneWidget);
       expect(find.byKey(const Key('edit-profile-btn')), findsOneWidget);
       expect(find.byKey(const Key('profile-empty-area-hint')), findsOneWidget);
-      expect(find.byKey(const Key('assistant-bubble-toggle')), findsOneWidget);
-      expect(find.byKey(const Key('open-help-center-tile')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('profile-quick-actions')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byKey(const Key('profile-quick-actions')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('សកម្មភាពរបស់ខ្ញុំ · My Activity'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('សកម្មភាពរបស់ខ្ញុំ · My Activity'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('ការកំណត់កម្មវិធី · App Preferences'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         find.text('ការកំណត់កម្មវិធី · App Preferences'),
         findsOneWidget,
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('assistant-bubble-toggle')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byKey(const Key('assistant-bubble-toggle')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('ឯកជនភាព និងជំនួយ · Privacy & Support'),
+        200,
+        scrollable: find.byType(Scrollable).first,
       );
       expect(
         find.text('ឯកជនភាព និងជំនួយ · Privacy & Support'),
         findsOneWidget,
       );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('open-help-center-tile')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byKey(const Key('open-help-center-tile')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -224,4 +259,62 @@ void main() {
 
     expect(scrollWidget.controller!.offset, equals(0.0));
   });
+
+  testWidgets(
+    'AreaNewsPage renders AtmosphericTopBackdrop, Civic Pulse, sliding status switcher, urgent callout, and handles 2.0x scale',
+    (tester) async {
+      final repo = ReportRepository(storage: _MemoryStorage());
+      await repo.hydrate();
+
+      await tester.pumpWidget(
+        ReportScope(
+          repository: repo,
+          child: MaterialApp(
+            theme: buildSrolanhCityTheme(),
+            home: const AreaNewsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AtmosphericTopBackdrop), findsOneWidget);
+      expect(find.byType(Scrollbar), findsOneWidget);
+      expect(find.byType(ShaderMask), findsWidgets);
+      expect(find.byKey(const Key('news-quick-report-btn')), findsOneWidget);
+      expect(find.byKey(const Key('news-civic-pulse')), findsOneWidget);
+      expect(find.byKey(const Key('news-status-switcher')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('news-status-active')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('news-status-done')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('news-pulse-total')));
+      await tester.pumpAndSettle();
+
+      if (find.byKey(const Key('news-urgent-callout')).evaluate().isNotEmpty) {
+        await tester.tap(find.byKey(const Key('news-urgent-callout')));
+        await tester.pumpAndSettle();
+      }
+      expect(tester.takeException(), isNull);
+
+      // Verify 2.0x text scale renders cleanly without overflow errors.
+      await tester.pumpWidget(
+        ReportScope(
+          repository: repo,
+          child: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              textScaler: TextScaler.linear(2.0),
+            ),
+            child: MaterialApp(
+              theme: buildSrolanhCityTheme(),
+              home: const AreaNewsPage(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

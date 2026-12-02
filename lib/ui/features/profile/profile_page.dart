@@ -5,12 +5,14 @@ import '../../../domain/models/cambodia_locations.dart';
 import '../../core/l10n.dart';
 import '../../core/report_scope.dart';
 import '../../core/theme.dart';
+import '../../core/widgets/atmospheric_top_backdrop.dart';
 import '../../core/widgets/bilingual_text.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/user_avatar.dart';
 import '../help/help_center_page.dart';
 import '../news/area_news_page.dart';
+import '../report/views/report_wizard_page.dart';
 import 'edit_profile_page.dart';
 import 'my_reports_page.dart';
 
@@ -94,7 +96,13 @@ class ProfilePage extends StatelessWidget {
     final tr = Bilingual(settings.englishFirst);
     final topInset = MediaQuery.viewPaddingOf(context).top;
     final bottomInset = BottomPadding.of(context, minimum: 28);
-    final bannerHeight = 148.0 + topInset;
+    final hasCustomName =
+        profile.realDisplayName(englishFirst: settings.englishFirst) != null;
+    final isMember = hasCustomName || profile.hasHomeArea;
+    final completedSteps =
+        (hasCustomName ? 1 : 0) +
+        (profile.hasHomeArea ? 1 : 0) +
+        (profile.maskedPhone.isNotEmpty ? 1 : 0);
     final area = repo.resolvedNewsArea;
     final areaLabel = CambodiaLocationCatalog.formatSelection(
       province: area.province,
@@ -102,26 +110,99 @@ class ProfilePage extends StatelessWidget {
       sangkat: area.sangkat,
     );
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: Scrollbar(
-          controller: scrollController,
-          child: ListView(
-            controller: scrollController,
-            padding: EdgeInsets.only(bottom: bottomInset),
-            children: [
-              // Styled Khmer + JAKI Header Banner overlapping Citizen Avatar
-              Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.bottomCenter,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const Positioned.fill(
+          child: AtmosphericTopBackdrop(showSaffronBloom: false),
+        ),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Scrollbar(
+              controller: scrollController,
+              child: ListView(
+                controller: scrollController,
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  topInset + 14,
+                  20,
+                  bottomInset,
+                ),
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 44),
-                    child: _ProfileHeaderBanner(height: bannerHeight),
+                  // Top Header Row: Account Title + Citizen Status Pill
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      BilingualText(
+                        bilingual: tr,
+                        khmer: 'គណនី',
+                        english: 'Account',
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                        isHeader: true,
+                      ),
+                      Container(
+                        key: const Key('profile-status-badge'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isMember
+                              ? AppColors.tealSoft
+                              : Colors.white.withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: isMember
+                                ? AppColors.teal.withValues(alpha: 0.28)
+                                : AppColors.border,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isMember
+                                  ? Icons.verified_user_outlined
+                                  : Icons.person_outline_rounded,
+                              size: 14,
+                              color: isMember
+                                  ? AppColors.tealDark
+                                  : AppColors.ink,
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                isMember
+                                    ? tr.primary(
+                                        'ពលរដ្ឋសកម្ម',
+                                        'Civic Member',
+                                      )
+                                    : tr.primary('គណនីភ្ញៀវ', 'Guest account'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isMember
+                                      ? AppColors.tealDark
+                                      : AppColors.ink,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  Positioned(
-                    bottom: 0,
+                  const SizedBox(height: 16),
+
+                  // Framed Avatar matching EditProfilePage
+                  Center(
                     child: Semantics(
                       button: true,
                       excludeSemantics: true,
@@ -132,129 +213,161 @@ class ProfilePage extends StatelessWidget {
                         child: Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
-                            color: AppColors.paper,
+                            color: Colors.white,
                             shape: BoxShape.circle,
                             boxShadow: AppColors.cardShadow,
                           ),
                           child: UserAvatar(
                             profile: profile,
-                            radius: 42,
+                            radius: 44,
                             showEditBadge: true,
                           ),
                         ),
                       ),
                     ),
                   ),
-                ],
-              ),
+                  const SizedBox(height: 12),
 
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: BilingualText(
-                        bilingual: tr,
-                        khmer: profile.khmerName,
-                        english: profile.maskedPhone.isEmpty
-                            ? profile.englishName
-                            : '${profile.englishName} · ${profile.maskedPhone}',
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        textAlign: TextAlign.center,
-                      ),
+                  Center(
+                    child: BilingualText(
+                      bilingual: tr,
+                      khmer: profile.khmerName,
+                      english: profile.maskedPhone.isEmpty
+                          ? profile.englishName
+                          : '${profile.englishName} · ${profile.maskedPhone}',
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 6),
-                    Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
+                  ),
+                  const SizedBox(height: 6),
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: profile.hasHomeArea
+                            ? AppColors.tealSoft
+                            : Colors.white.withValues(alpha: 0.88),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
                           color: profile.hasHomeArea
-                              ? AppColors.tealSoft
-                              : AppColors.mutedSurface,
-                          borderRadius: BorderRadius.circular(999),
+                              ? AppColors.teal.withValues(alpha: 0.2)
+                              : AppColors.border,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.location_on_outlined,
-                              size: 13.5,
-                              color: profile.hasHomeArea
-                                  ? AppColors.teal
-                                  : AppColors.muted,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                profile.hasHomeArea
-                                    ? tr.primary(
-                                        profile.khmerHomeArea,
-                                        profile.englishHomeArea,
-                                      )
-                                    : tr.primary(
-                                        'មិនទាន់កំណត់តំបន់រស់នៅ',
-                                        'Home area not set',
-                                      ),
-                                key: profile.hasHomeArea
-                                    ? null
-                                    : const Key('profile-empty-area-hint'),
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: profile.hasHomeArea
-                                      ? AppColors.tealDark
-                                      : AppColors.muted,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  fontStyle: profile.hasHomeArea
-                                      ? FontStyle.normal
-                                      : FontStyle.italic,
-                                ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 13.5,
+                            color: profile.hasHomeArea
+                                ? AppColors.teal
+                                : AppColors.muted,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              profile.hasHomeArea
+                                  ? tr.primary(
+                                      profile.khmerHomeArea,
+                                      profile.englishHomeArea,
+                                    )
+                                  : tr.primary(
+                                      'មិនទាន់កំណត់តំបន់រស់នៅ',
+                                      'Home area not set',
+                                    ),
+                              key: profile.hasHomeArea
+                                  ? null
+                                  : const Key('profile-empty-area-hint'),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: profile.hasHomeArea
+                                    ? AppColors.tealDark
+                                    : AppColors.muted,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                fontStyle: profile.hasHomeArea
+                                    ? FontStyle.normal
+                                    : FontStyle.italic,
                               ),
                             ),
-                          ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: PressableScale(
+                      pressedScale: 0.97,
+                      duration: AppMotion.press,
+                      child: FilledButton.tonalIcon(
+                        key: const Key('edit-profile-btn'),
+                        onPressed: () => _openEditProfile(context),
+                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        label: Text(
+                          tr.paired('កែប្រែព័ត៌មាន', 'Edit profile'),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.tealSoft,
+                          foregroundColor: AppColors.tealDark,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Center(
-                      child: PressableScale(
-                        pressedScale: 0.97,
-                        duration: AppMotion.press,
-                        child: OutlinedButton.icon(
-                          key: const Key('edit-profile-btn'),
-                          onPressed: () => _openEditProfile(context),
-                          icon: const Icon(Icons.edit_outlined, size: 16),
-                          label: Text(
-                            tr.paired('កែប្រែព័ត៌មាន', 'Edit profile'),
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: AppColors.tealDark,
-                            side: const BorderSide(color: AppColors.teal),
-                            minimumSize: const Size(48, 48),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 10,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                          ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Extra Component 1: Profile Completeness Nudge Strip
+                  _ProfileCompletenessCard(
+                    completedSteps: completedSteps,
+                    tr: tr,
+                    onTap: () => _openEditProfile(context),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Extra Component 2: Quick Citizen Action Row
+                  _QuickActionTileRow(
+                    tr: tr,
+                    onReport: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.push<void>(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ReportWizardPage(),
                         ),
-                      ),
-                    ),
+                      );
+                    },
+                    onAreaNews: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.push<void>(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AreaNewsPage(),
+                        ),
+                      );
+                    },
+                    onHelp: () => _openHelpCenter(context),
+                  ),
+                  const SizedBox(height: 12),
                     const SizedBox(height: 18),
 
                     // Unified Floating Citizen Impact Card
@@ -654,77 +767,302 @@ class ProfilePage extends StatelessWidget {
                   ],
                 ),
               ),
-            ],
+            ),
+          ),
+        ],
+      );
+  }
+}
+
+class _ProfileCompletenessCard extends StatelessWidget {
+  const _ProfileCompletenessCard({
+    required this.completedSteps,
+    required this.tr,
+    required this.onTap,
+  });
+
+  final int completedSteps;
+  final Bilingual tr;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isComplete = completedSteps >= 3;
+    final progress = (completedSteps / 3).clamp(0.0, 1.0);
+
+    return Semantics(
+      button: true,
+      child: Material(
+        color: isComplete ? AppColors.successSoft : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          key: const Key('profile-completeness-card'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: isComplete
+                  ? AppColors.success.withValues(alpha: 0.35)
+                  : AppColors.border,
+            ),
+            boxShadow: isComplete ? null : AppColors.cardShadow,
+          ),
+          child: isComplete
+              ? Row(
+                  children: [
+                    const Icon(
+                      Icons.verified_rounded,
+                      size: 18,
+                      color: AppColors.success,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tr.primary(
+                          'ប្រវត្តិរូបពេញលេញ · ៣/៣',
+                          'Profile complete · 3/3',
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.tealDark,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: AppColors.tealDark,
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.auto_awesome_outlined,
+                          size: 17,
+                          color: AppColors.teal,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            tr.primary(
+                              'បំពេញប្រវត្តិរូប',
+                              'Complete your profile',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '$completedSteps/3',
+                          style: AppFonts.displayStyle(
+                            fontSize: 12,
+                            color: AppColors.tealDark,
+                          ).copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: AppColors.muted,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 5,
+                        backgroundColor: const Color(0xFF8C867B),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          AppColors.teal,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      tr.primary(
+                        'បន្ថែមឈ្មោះ លេខទូរស័ព្ទ ឬតំបន់រស់នៅ',
+                        'Add your name, phone, or home district',
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+      ),
+    );
+  }
+}
+
+class _QuickActionTileRow extends StatelessWidget {
+  const _QuickActionTileRow({
+    required this.tr,
+    required this.onReport,
+    required this.onAreaNews,
+    required this.onHelp,
+  });
+
+  final Bilingual tr;
+  final VoidCallback onReport;
+  final VoidCallback onAreaNews;
+  final VoidCallback onHelp;
+
+  @override
+  Widget build(BuildContext context) {
+    final useWrap = MediaQuery.textScalerOf(context).scale(1.0) >= 1.5;
+
+    final items = [
+      _QuickActionPill(
+        tileKey: const Key('profile-quick-report-btn'),
+        icon: Icons.add_a_photo_outlined,
+        iconColor: AppColors.teal,
+        badgeColor: AppColors.tealSoft,
+        label: tr.primary('រាយការណ៍', 'Report'),
+        onTap: onReport,
+      ),
+      _QuickActionPill(
+        tileKey: const Key('profile-quick-news-btn'),
+        icon: Icons.newspaper_outlined,
+        iconColor: AppColors.teal,
+        badgeColor: AppColors.tealSoft,
+        label: tr.primary('ព័ត៌មានតំបន់', 'Area news'),
+        onTap: onAreaNews,
+      ),
+      _QuickActionPill(
+        tileKey: const Key('profile-quick-help-btn'),
+        icon: Icons.emergency_outlined,
+        iconColor: const Color(0xFFB35300),
+        badgeColor: AppColors.saffronSoft,
+        label: tr.primary('ជំនួយ 1190', 'Help 1190'),
+        onTap: onHelp,
+      ),
+    ];
+
+    if (useWrap) {
+      return KeyedSubtree(
+        key: const Key('profile-quick-actions'),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final item in items)
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 132),
+                child: item,
+              ),
+          ],
+        ),
+      );
+    }
+
+    return KeyedSubtree(
+      key: const Key('profile-quick-actions'),
+      child: Row(
+        children: [
+          Expanded(child: items[0]),
+          const SizedBox(width: 8),
+          Expanded(child: items[1]),
+          const SizedBox(width: 8),
+          Expanded(child: items[2]),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickActionPill extends StatelessWidget {
+  const _QuickActionPill({
+    required this.tileKey,
+    required this.icon,
+    required this.iconColor,
+    required this.badgeColor,
+    required this.label,
+    required this.onTap,
+  });
+
+  final Key tileKey;
+  final IconData icon;
+  final Color iconColor;
+  final Color badgeColor;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          key: tileKey,
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.border),
+              boxShadow: AppColors.cardShadow,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: badgeColor,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 16, color: iconColor),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-}
-
-class _ProfileHeaderBanner extends StatelessWidget {
-  const _ProfileHeaderBanner({required this.height});
-
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipPath(
-      clipper: const _CurvedBannerClipper(),
-      child: SizedBox(
-        height: height,
-        width: double.infinity,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(
-              'assets/banners/profile_header_khmer.jpg',
-              fit: BoxFit.cover,
-              excludeFromSemantics: true,
-              errorBuilder: (_, _, _) => const DecoratedBox(
-                decoration: BoxDecoration(gradient: AppColors.heroGradient),
-              ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    AppColors.tealDark.withValues(alpha: 0.36),
-                    AppColors.teal.withValues(alpha: 0.14),
-                    AppColors.tealDark.withValues(alpha: 0.32),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CurvedBannerClipper extends CustomClipper<Path> {
-  const _CurvedBannerClipper();
-
-  @override
-  Path getClip(Size size) {
-    const curveDepth = 26.0;
-    return Path()
-      ..lineTo(0, size.height - curveDepth)
-      ..quadraticBezierTo(
-        size.width * 0.5,
-        size.height + curveDepth * 0.6,
-        size.width,
-        size.height - curveDepth,
-      )
-      ..lineTo(size.width, 0)
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(covariant _CurvedBannerClipper oldClipper) => false;
 }
 
 class _SectionHeader extends StatelessWidget {
