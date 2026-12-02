@@ -198,23 +198,6 @@ class _AreaNewsBodyState extends State<AreaNewsBody> {
     final areaPrimary = tr.primary(areaLabel.khmer, areaLabel.english);
     final areaSecondary = tr.secondary(areaLabel.khmer, areaLabel.english);
 
-    final allAreaReports = repo.newsReportsForArea(
-      province: activeArea.province,
-      khan: activeArea.khan,
-      sangkat: activeArea.sangkat,
-      category: null,
-      sort: _sort,
-    );
-    final activeCount = allAreaReports
-        .where((r) => r.status != ReportStatus.resolved)
-        .length;
-    final resolvedCount = allAreaReports
-        .where((r) => r.status == ReportStatus.resolved)
-        .length;
-    final urgentCount = allAreaReports
-        .where((r) => r.status != ReportStatus.resolved && r.priority.level >= 4)
-        .length;
-
     final categoryFiltered = repo.newsReportsForArea(
       province: activeArea.province,
       khan: activeArea.khan,
@@ -363,89 +346,9 @@ class _AreaNewsBodyState extends State<AreaNewsBody> {
               ),
             ),
 
-            // Extra Component 1: Interactive Area Civic Pulse Strip
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
-              child: Container(
-                key: const Key('news-civic-pulse'),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.border),
-                  boxShadow: AppColors.cardShadow,
-                ),
-                child: IntrinsicHeight(
-                  child: Row(
-                    children: [
-                      _CivicPulseStat(
-                        statKey: const Key('news-pulse-total'),
-                        value: '${allAreaReports.length}',
-                        label: tr.primary('សរុប', 'Total'),
-                        color: AppColors.teal,
-                        tintColor: AppColors.tealSoft,
-                        selected: _statusFilter == _NewsStatusFilter.all,
-                        onTap: () {
-                          if (_statusFilter == _NewsStatusFilter.all) return;
-                          HapticFeedback.selectionClick();
-                          setState(
-                            () => _statusFilter = _NewsStatusFilter.all,
-                          );
-                        },
-                      ),
-                      const VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        indent: 6,
-                        endIndent: 6,
-                        color: AppColors.border,
-                      ),
-                      _CivicPulseStat(
-                        statKey: const Key('news-pulse-active'),
-                        value: '$activeCount',
-                        label: tr.primary('កំពុងជួសជុល', 'Active'),
-                        color: const Color(0xFFB35300),
-                        tintColor: AppColors.saffronSoft,
-                        selected: _statusFilter == _NewsStatusFilter.active,
-                        onTap: () {
-                          if (_statusFilter == _NewsStatusFilter.active) return;
-                          HapticFeedback.selectionClick();
-                          setState(
-                            () => _statusFilter = _NewsStatusFilter.active,
-                          );
-                        },
-                      ),
-                      const VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        indent: 6,
-                        endIndent: 6,
-                        color: AppColors.border,
-                      ),
-                      _CivicPulseStat(
-                        statKey: const Key('news-pulse-resolved'),
-                        value: '$resolvedCount',
-                        label: tr.primary('ជួសជុលរួច', 'Resolved'),
-                        color: AppColors.success,
-                        tintColor: AppColors.successSoft,
-                        selected: _statusFilter == _NewsStatusFilter.done,
-                        onTap: () {
-                          if (_statusFilter == _NewsStatusFilter.done) return;
-                          HapticFeedback.selectionClick();
-                          setState(
-                            () => _statusFilter = _NewsStatusFilter.done,
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
             // Sliding 3-Segment Status Switcher (matching AlertsPage)
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
               child: Container(
                 key: const Key('news-status-switcher'),
                 padding: const EdgeInsets.all(4),
@@ -585,92 +488,6 @@ class _AreaNewsBodyState extends State<AreaNewsBody> {
                 ),
               ),
             ),
-
-            // Extra Component 2: Urgent Priority Callout Pill
-            if (urgentCount > 0 && _statusFilter != _NewsStatusFilter.done)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
-                child: Semantics(
-                  button: true,
-                  child: Material(
-                    color: AppColors.saffronSoft,
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      key: const Key('news-urgent-callout'),
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        setState(
-                          () => _sort = ReportSortOption.highestPriority,
-                        );
-                      },
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: AppColors.saffron.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.priority_high_rounded,
-                              size: 17,
-                              color: AppColors.saffronInk,
-                            ),
-                            const SizedBox(width: 7),
-                            Expanded(
-                              child: Text(
-                                tr.primary(
-                                  'មានបញ្ហាបន្ទាន់ $urgentCount ករណី (P4–P5)',
-                                  '$urgentCount high-priority issue(s) (P4–P5)',
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.saffronInk,
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Icon(
-                              _sort == ReportSortOption.highestPriority
-                                  ? Icons.check_circle_rounded
-                                  : Icons.sort_rounded,
-                              size: 16,
-                              color: AppColors.saffronInk,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              fit: FlexFit.loose,
-                              child: Text(
-                                _sort == ReportSortOption.highestPriority
-                                    ? tr.primary('កំពុងតម្រៀប', 'Sorted')
-                                    : tr.primary('តម្រៀបអាទិភាព', 'Sort top'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.saffronInk,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
 
             // Compact Result Summary + Priority Score Sort Selector + All Districts toggle
             Padding(
@@ -1277,83 +1094,6 @@ class _AreaNewsReportCard extends StatelessWidget {
           ],
         ),
       ),
-      ),
-    );
-  }
-}
-
-class _CivicPulseStat extends StatelessWidget {
-  const _CivicPulseStat({
-    required this.statKey,
-    required this.value,
-    required this.label,
-    required this.color,
-    required this.tintColor,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final Key statKey;
-  final String value;
-  final String label;
-  final Color color;
-  final Color tintColor;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: MergeSemantics(
-        child: Semantics(
-          button: true,
-          selected: selected,
-          child: InkWell(
-            key: statKey,
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(14),
-            child: AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : AppMotion.fast,
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-              decoration: BoxDecoration(
-                color: selected
-                    ? tintColor.withValues(alpha: 0.6)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    value,
-                    style: AppFonts.displayStyle(
-                      fontSize: 17,
-                      color: color,
-                    ).copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                      color: selected ? AppColors.ink : AppColors.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

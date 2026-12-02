@@ -113,7 +113,7 @@ void main() {
   );
 
   testWidgets(
-    'ProfilePage renders unified AtmosphericTopBackdrop, completeness & quick actions, impact card, and handles 2.0x scale',
+    'ProfilePage renders unified AtmosphericTopBackdrop, impact card, all 3 sections, and handles 2.0x scale',
     (tester) async {
       final repo = ReportRepository(storage: _MemoryStorage());
       await repo.hydrate();
@@ -125,15 +125,8 @@ void main() {
 
       expect(find.byType(AtmosphericTopBackdrop), findsOneWidget);
       expect(find.byKey(const Key('profile-status-badge')), findsOneWidget);
-      expect(find.byKey(const Key('profile-completeness-card')), findsOneWidget);
       expect(find.byKey(const Key('edit-profile-btn')), findsOneWidget);
       expect(find.byKey(const Key('profile-empty-area-hint')), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('profile-quick-actions')),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.byKey(const Key('profile-quick-actions')), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('សកម្មភាពរបស់ខ្ញុំ · My Activity'),
         200,
@@ -261,7 +254,7 @@ void main() {
   });
 
   testWidgets(
-    'AreaNewsPage renders AtmosphericTopBackdrop, Civic Pulse, sliding status switcher, urgent callout, and handles 2.0x scale',
+    'AreaNewsPage renders AtmosphericTopBackdrop, sliding status switcher, and handles 2.0x scale',
     (tester) async {
       final repo = ReportRepository(storage: _MemoryStorage());
       await repo.hydrate();
@@ -281,20 +274,14 @@ void main() {
       expect(find.byType(Scrollbar), findsOneWidget);
       expect(find.byType(ShaderMask), findsWidgets);
       expect(find.byKey(const Key('news-quick-report-btn')), findsOneWidget);
-      expect(find.byKey(const Key('news-civic-pulse')), findsOneWidget);
       expect(find.byKey(const Key('news-status-switcher')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('news-status-active')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('news-status-done')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('news-pulse-total')));
+      await tester.tap(find.byKey(const Key('news-status-all')));
       await tester.pumpAndSettle();
-
-      if (find.byKey(const Key('news-urgent-callout')).evaluate().isNotEmpty) {
-        await tester.tap(find.byKey(const Key('news-urgent-callout')));
-        await tester.pumpAndSettle();
-      }
       expect(tester.takeException(), isNull);
 
       // Verify 2.0x text scale renders cleanly without overflow errors.
