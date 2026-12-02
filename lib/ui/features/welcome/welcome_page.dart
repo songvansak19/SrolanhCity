@@ -61,91 +61,44 @@ class WelcomePage extends StatelessWidget {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              // Top bar: Civic brand pill + frosted language switch
-                              SizedBox(
-                                width: double.infinity,
-                                child: Wrap(
-                                  alignment: WrapAlignment.spaceBetween,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 11,
-                                        vertical: 7,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.84,
-                                        ),
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                        border: Border.all(
-                                          color: AppColors.border,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(
-                                            Icons.location_city_rounded,
-                                            size: 14,
-                                            color: AppColors.teal,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            tr.primary(
-                                              'ស្រឡាញ់ស៊ីធី',
-                                              'SrolanhCity',
-                                            ),
-                                            style: const TextStyle(
-                                              color: AppColors.tealDark,
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                              // Top bar: frosted language switch
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: ActionChip(
+                                  tooltip: tr.primary(
+                                    'ប្តូរភាសា',
+                                    'Switch language',
+                                  ),
+                                  backgroundColor: Colors.white.withValues(
+                                    alpha: 0.9,
+                                  ),
+                                  side: const BorderSide(
+                                    color: AppColors.border,
+                                  ),
+                                  avatar: const Icon(
+                                    Icons.language,
+                                    size: 16,
+                                    color: AppColors.teal,
+                                  ),
+                                  label: Text(
+                                    repo.settings.englishFirst
+                                        ? 'EN · ខ្មែរ'
+                                        : 'ខ្មែរ · EN',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                      color: AppColors.ink,
                                     ),
-                                    ActionChip(
-                                      tooltip: tr.primary(
-                                        'ប្តូរភាសា',
-                                        'Switch language',
+                                  ),
+                                  onPressed: () {
+                                    HapticFeedback.selectionClick();
+                                    repo.updateSettings(
+                                      repo.settings.copyWith(
+                                        englishFirst:
+                                            !repo.settings.englishFirst,
                                       ),
-                                      backgroundColor: Colors.white.withValues(
-                                        alpha: 0.9,
-                                      ),
-                                      side: const BorderSide(
-                                        color: AppColors.border,
-                                      ),
-                                      avatar: const Icon(
-                                        Icons.language,
-                                        size: 16,
-                                        color: AppColors.teal,
-                                      ),
-                                      label: Text(
-                                        repo.settings.englishFirst
-                                            ? 'EN · ខ្មែរ'
-                                            : 'ខ្មែរ · EN',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 12,
-                                          color: AppColors.ink,
-                                        ),
-                                      ),
-                                      onPressed: () {
-                                        HapticFeedback.selectionClick();
-                                        repo.updateSettings(
-                                          repo.settings.copyWith(
-                                            englishFirst:
-                                                !repo.settings.englishFirst,
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ],
+                                    );
+                                  },
                                 ),
                               ),
 
