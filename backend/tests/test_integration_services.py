@@ -8,6 +8,7 @@ import pytest
 import redis.asyncio as aioredis
 
 from app.api.v1.ws import ReportConnectionManager
+from app.config import Settings
 from app.services.cache import AnalyticsCache
 from app.services.rate_limit import (
     RateLimitExceededError,
@@ -74,11 +75,14 @@ async def test_s3_minio_storage_roundtrip_integration() -> None:
     region = os.environ.get("S3_REGION", "us-east-1")
 
     storage = S3ObjectStorage(
-        endpoint_url=endpoint,
-        access_key=access_key,
-        secret_key=secret_key,
-        bucket_name=bucket,
-        region=region,
+        Settings(
+            app_env="test",
+            s3_endpoint_url=endpoint,
+            s3_access_key=access_key,
+            s3_secret_key=secret_key,
+            s3_bucket_name=bucket,
+            s3_region=region,
+        )
     )
     object_key = f"reports/IT-{uuid4().hex[:8]}/sample.jpg"
     await storage.put(object_key, b"\xff\xd8\xff\xe0test-jpeg", content_type="image/jpeg")
@@ -86,8 +90,8 @@ async def test_s3_minio_storage_roundtrip_integration() -> None:
         assert await storage.exists(object_key) is True
         url = await storage.presign_get(object_key, ttl_seconds=60)
         assert bucket in url
-        listed = await storage.list_keys(prefix="reports/IT-")
-        assert object_key in listed
+        listed = await storage.list_objects(prefix="reports/IT-")
+        assert any(obj.key == object_key for obj in listed)
     finally:
         await storage.delete(object_key)
         assert await storage.exists(object_key) is False
