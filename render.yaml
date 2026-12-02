@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: srolanhcity-api
+    name: srolanhcity-api-us
     runtime: docker
     rootDir: backend
     dockerfilePath: ./Dockerfile
