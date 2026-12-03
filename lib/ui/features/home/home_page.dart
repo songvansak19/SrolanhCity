@@ -180,21 +180,42 @@ class _HomePageState extends State<HomePage>
                       ),
                       Semantics(
                         button: true,
-                        excludeSemantics: true,
                         label: tr.primary('កែប្រែគណនី', 'Edit profile'),
                         child: InkWell(
-                          onTap: () => Navigator.push<void>(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) => const EditProfilePage(),
-                            ),
-                          ),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            Navigator.push<void>(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => const EditProfilePage(),
+                              ),
+                            );
+                          },
                           customBorder: const CircleBorder(),
                           child: SizedBox(
                             width: 48,
                             height: 48,
                             child: Center(
-                              child: UserAvatar(profile: profile, radius: 22),
+                              child: Container(
+                                padding: const EdgeInsets.all(2.5),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.teal.withValues(
+                                      alpha: 0.6,
+                                    ),
+                                    width: 1.4,
+                                  ),
+                                  boxShadow: AppColors.cardShadow,
+                                ),
+                                child: ExcludeSemantics(
+                                  child: UserAvatar(
+                                    profile: profile,
+                                    radius: 20,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -511,8 +532,13 @@ class _HomePageState extends State<HomePage>
                                     Container(
                                       padding: const EdgeInsets.all(4),
                                       decoration: BoxDecoration(
-                                        color: AppColors.mutedSurface,
+                                        color: const Color(0xFFE7EEEC),
                                         borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                          color: AppColors.teal.withValues(
+                                            alpha: 0.55,
+                                          ),
+                                        ),
                                         boxShadow: AppColors.cardShadow,
                                       ),
                                       child: Stack(
@@ -533,13 +559,24 @@ class _HomePageState extends State<HomePage>
                                                 heightFactor: 1.0,
                                                 child: DecoratedBox(
                                                   decoration: BoxDecoration(
-                                                    color: Colors.white,
+                                                    color: AppColors.teal,
                                                     borderRadius:
                                                         BorderRadius.circular(
                                                           13,
                                                         ),
-                                                    boxShadow:
-                                                        AppColors.cardShadow,
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: AppColors.teal
+                                                            .withValues(
+                                                              alpha: 0.24,
+                                                            ),
+                                                        blurRadius: 8,
+                                                        offset: const Offset(
+                                                          0,
+                                                          2,
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
                                                 ),
                                               ),
@@ -1119,7 +1156,9 @@ class _FeedSegmentButton extends StatelessWidget {
               Icon(
                 icon,
                 size: 16,
-                color: selected ? AppColors.teal : AppColors.muted,
+                color: selected
+                    ? Colors.white
+                    : AppColors.ink.withValues(alpha: 0.78),
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -1130,8 +1169,10 @@ class _FeedSegmentButton extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: selected ? AppColors.ink : AppColors.muted,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: selected
+                        ? Colors.white
+                        : AppColors.ink.withValues(alpha: 0.78),
                   ),
                 ),
               ),

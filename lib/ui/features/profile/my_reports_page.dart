@@ -180,8 +180,11 @@ class _MyReportsPageState extends State<MyReportsPage> {
                     child: Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: AppColors.mutedSurface,
+                        color: const Color(0xFFE7EEEC),
                         borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.teal.withValues(alpha: 0.55),
+                        ),
                       ),
                       child: Stack(
                         children: [
@@ -199,9 +202,17 @@ class _MyReportsPageState extends State<MyReportsPage> {
                                 heightFactor: 1.0,
                                 child: DecoratedBox(
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: AppColors.teal,
                                     borderRadius: BorderRadius.circular(13),
-                                    boxShadow: AppColors.cardShadow,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppColors.teal.withValues(
+                                          alpha: 0.24,
+                                        ),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -280,8 +291,13 @@ class _MyReportsPageState extends State<MyReportsPage> {
                                   key: const Key('my-reports-status-switcher'),
                                   padding: const EdgeInsets.all(4),
                                   decoration: BoxDecoration(
-                                    color: AppColors.mutedSurface,
+                                    color: const Color(0xFFE7EEEC),
                                     borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: AppColors.teal.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                    ),
                                   ),
                                   child: Stack(
                                     children: [
@@ -304,10 +320,19 @@ class _MyReportsPageState extends State<MyReportsPage> {
                                             heightFactor: 1.0,
                                             child: DecoratedBox(
                                               decoration: BoxDecoration(
-                                                color: Colors.white,
+                                                color: AppColors.teal,
                                                 borderRadius:
                                                     BorderRadius.circular(13),
-                                                boxShadow: AppColors.cardShadow,
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color: AppColors.teal
+                                                        .withValues(
+                                                          alpha: 0.24,
+                                                        ),
+                                                    blurRadius: 8,
+                                                    offset: const Offset(0, 2),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                           ),
@@ -1088,7 +1113,9 @@ class _HubTabButton extends StatelessWidget {
                 Icon(
                   icon,
                   size: 16,
-                  color: selected ? AppColors.teal : AppColors.muted,
+                  color: selected
+                      ? Colors.white
+                      : AppColors.ink.withValues(alpha: 0.78),
                 ),
                 const SizedBox(width: 6),
                 Flexible(
@@ -1098,8 +1125,10 @@ class _HubTabButton extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: selected ? AppColors.ink : AppColors.muted,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                      color: selected
+                          ? Colors.white
+                          : AppColors.ink.withValues(alpha: 0.78),
                     ),
                   ),
                 ),
@@ -1142,9 +1171,11 @@ class _MyReportStatusPill extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                  color: selected ? AppColors.ink : AppColors.muted,
+                  color: selected
+                      ? Colors.white
+                      : AppColors.ink.withValues(alpha: 0.78),
                 ),
               ),
             ),

@@ -186,7 +186,6 @@ void main() {
 
       expect(find.byType(AtmosphericTopBackdrop), findsOneWidget);
       expect(find.byKey(const Key('profile-status-badge')), findsOneWidget);
-      expect(find.byKey(const Key('edit-profile-btn')), findsOneWidget);
       expect(find.byKey(const Key('profile-empty-area-hint')), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('សកម្មភាពរបស់ខ្ញុំ · My Activity'),
@@ -194,6 +193,12 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('សកម្មភាពរបស់ខ្ញុំ · My Activity'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('edit-profile-btn')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byKey(const Key('edit-profile-btn')), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('ការកំណត់កម្មវិធី · App Preferences'),
         200,

@@ -243,8 +243,11 @@ class _AlertsPageState extends State<AlertsPage> {
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: AppColors.mutedSurface,
+                        color: const Color(0xFFE7EEEC),
                         borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.teal.withValues(alpha: 0.55),
+                        ),
                       ),
                       child: Stack(
                         children: [
@@ -264,9 +267,17 @@ class _AlertsPageState extends State<AlertsPage> {
                                 heightFactor: 1.0,
                                 child: DecoratedBox(
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: AppColors.teal,
                                     borderRadius: BorderRadius.circular(13),
-                                    boxShadow: AppColors.cardShadow,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppColors.teal.withValues(
+                                          alpha: 0.24,
+                                        ),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -513,9 +524,11 @@ class _FilterPill extends StatelessWidget {
             textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: selected ? AppColors.ink : AppColors.muted,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
+              color: selected
+                  ? Colors.white
+                  : AppColors.ink.withValues(alpha: 0.78),
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
             ),
           ),
         ),

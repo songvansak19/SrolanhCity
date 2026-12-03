@@ -8,7 +8,6 @@ import '../../core/theme.dart';
 import '../../core/widgets/atmospheric_top_backdrop.dart';
 import '../../core/widgets/bilingual_text.dart';
 import '../../core/widgets/bottom_padding.dart';
-import '../../core/widgets/motion.dart';
 import '../../core/widgets/user_avatar.dart';
 import '../help/help_center_page.dart';
 import '../news/area_news_page.dart';
@@ -298,37 +297,6 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Center(
-                    child: PressableScale(
-                      pressedScale: 0.97,
-                      duration: AppMotion.press,
-                      child: FilledButton.tonalIcon(
-                        key: const Key('edit-profile-btn'),
-                        onPressed: () => _openEditProfile(context),
-                        icon: const Icon(Icons.edit_outlined, size: 16),
-                        label: Text(
-                          tr.paired('កែប្រែព័ត៌មាន', 'Edit profile'),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.tealSoft,
-                          foregroundColor: AppColors.tealDark,
-                          minimumSize: const Size(48, 48),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 10,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                   const SizedBox(height: 18),
 
                     // Unified Floating Citizen Impact Card
@@ -491,6 +459,7 @@ class ProfilePage extends StatelessWidget {
                           ),
                           const Divider(height: 1, color: AppColors.border),
                           ListTile(
+                            key: const Key('edit-profile-btn'),
                             minVerticalPadding: 10,
                             leading: const _RowIconBadge(
                               icon: Icons.person_outline_rounded,
@@ -514,9 +483,33 @@ class ProfilePage extends StatelessWidget {
                               ),
                               style: const TextStyle(fontSize: 12),
                             ),
-                            trailing: const Icon(
-                              Icons.chevron_right,
-                              color: AppColors.muted,
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.tealSoft,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    tr.primary('កែប្រែ', 'Edit'),
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.tealDark,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.chevron_right,
+                                  color: AppColors.muted,
+                                ),
+                              ],
                             ),
                             onTap: () => _openEditProfile(context),
                           ),

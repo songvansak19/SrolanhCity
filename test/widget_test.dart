@@ -176,6 +176,8 @@ void main() {
       expect(find.text('Preview Fake GPS Guard'), findsNothing);
 
       // Open EditProfilePage
+      await tester.drag(find.byType(ListView).first, const Offset(0, -250));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('edit-profile-btn')));
       await tester.pumpAndSettle();
       expect(find.byType(EditProfilePage), findsOneWidget);
@@ -1064,6 +1066,8 @@ void main() {
       expect(find.textContaining('+855'), findsNothing);
 
       // EditProfilePage saves cleanly without forcing phone or home area
+      await tester.drag(find.byType(ListView).first, const Offset(0, -250));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('edit-profile-btn')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('save-profile-btn')));
