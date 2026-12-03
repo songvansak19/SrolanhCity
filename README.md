@@ -191,7 +191,7 @@ flutter build apk --release --dart-define=API_BASE_URL=https://srolanhcity-api.o
 
 ## Team
 
-Built by **TechnoTeam** for the **Open Data × AI Venture Hackathon 1.0**:
+Built by **TeamPongMornAng** for the **Open Data × AI Venture Hackathon 1.0**:
 
 - **Bou Socheat**
 - **Song Vansak**
