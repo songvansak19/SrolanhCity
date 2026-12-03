@@ -1,9 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:srolanhcity/data/repositories/report_repository.dart';
 import 'package:srolanhcity/data/services/local_storage_service.dart';
+import 'package:srolanhcity/domain/models/report_models.dart';
 import 'package:srolanhcity/ui/core/report_scope.dart';
 import 'package:srolanhcity/ui/core/theme.dart';
 import 'package:srolanhcity/ui/core/widgets/atmospheric_top_backdrop.dart';
@@ -11,6 +13,7 @@ import 'package:srolanhcity/ui/features/alerts/alerts_page.dart';
 import 'package:srolanhcity/ui/features/home/home_page.dart';
 import 'package:srolanhcity/ui/features/news/area_news_page.dart';
 import 'package:srolanhcity/ui/features/profile/edit_profile_page.dart';
+import 'package:srolanhcity/ui/features/profile/my_reports_page.dart';
 import 'package:srolanhcity/ui/features/profile/profile_page.dart';
 import 'package:srolanhcity/ui/features/shell/main_shell.dart';
 import 'package:srolanhcity/ui/features/welcome/welcome_page.dart';
@@ -85,9 +88,15 @@ void main() {
   );
 
   testWidgets(
-    'HomePage renders curved Tracking/News backdrop, morphs on tab switch, and handles 2.0x scale',
+    'HomePage keeps equal card height between My Reports and Area News (empty, 1 report, and 2.0x scale)',
     (tester) async {
-      final repo = ReportRepository(storage: _MemoryStorage());
+      final communityOnly = ReportRepository().reports
+          .where((r) => !r.isMine)
+          .toList(growable: false);
+      final repo = ReportRepository(
+        storage: _MemoryStorage(),
+        initialReports: communityOnly,
+      );
       await repo.hydrate();
 
       await tester.pumpWidget(
@@ -103,10 +112,62 @@ void main() {
       expect(find.byType(Scrollbar), findsOneWidget);
       expect(find.byKey(const Key('home-banner-pageview')), findsOneWidget);
 
+      final myReportsEmptyHeight = tester
+          .getSize(find.byKey(const Key('home-feed-deck')))
+          .height;
+
+      await tester.ensureVisible(
+        find.byKey(const Key('home-tab-area-news')),
+      );
       await tester.tap(find.byKey(const Key('home-tab-area-news')));
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      final areaNewsHeight = tester
+          .getSize(find.byKey(const Key('home-feed-deck')))
+          .height;
+      expect(myReportsEmptyHeight, equals(areaNewsHeight));
+
+      await tester.ensureVisible(
+        find.byKey(const Key('home-tab-my-reports')),
+      );
       await tester.tap(find.byKey(const Key('home-tab-my-reports')));
       await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byKey(const Key('home-feed-deck'))).height,
+        equals(areaNewsHeight),
+      );
+
+      // Submit 1 active report: shows dashed Add Another slot & preserves equal height.
+      repo.submitReport(
+        category: IssueCategory.pothole,
+        description: 'Single test report',
+        severity: 3,
+        coordinates: const LatLng(11.5564, 104.9282),
+        isAnonymous: false,
+        forceCreateNew: true,
+      );
+      expect(repo.activeTrackingReports.length, equals(1));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(const Key('home-add-another-report-slot')),
+      );
+      expect(
+        find.byKey(const Key('home-add-another-report-slot')),
+        findsOneWidget,
+      );
+      final oneReportHeight = tester
+          .getSize(find.byKey(const Key('home-feed-deck')))
+          .height;
+
+      await tester.ensureVisible(
+        find.byKey(const Key('home-tab-area-news')),
+      );
+      await tester.tap(find.byKey(const Key('home-tab-area-news')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byKey(const Key('home-feed-deck'))).height,
+        equals(oneReportHeight),
+      );
 
       expect(tester.takeException(), isNull);
     },
@@ -273,7 +334,7 @@ void main() {
       expect(find.byType(AtmosphericTopBackdrop), findsOneWidget);
       expect(find.byType(Scrollbar), findsOneWidget);
       expect(find.byType(ShaderMask), findsWidgets);
-      expect(find.byKey(const Key('news-quick-report-btn')), findsOneWidget);
+      expect(find.byKey(const Key('news-quick-report-btn')), findsNothing);
       expect(find.byKey(const Key('news-status-switcher')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('news-status-active')));
@@ -301,6 +362,46 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'MyReportsPage renders AtmosphericTopBackdrop, sliding hub & status switchers, and handles 2.0x scale',
+    (tester) async {
+      final repo = ReportRepository(storage: _MemoryStorage());
+      await repo.hydrate();
+
+      await tester.pumpWidget(
+        ReportScope(
+          repository: repo,
+          child: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              textScaler: TextScaler.linear(2.0),
+            ),
+            child: MaterialApp(
+              theme: buildSrolanhCityTheme(),
+              home: const MyReportsPage(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AtmosphericTopBackdrop), findsOneWidget);
+      expect(find.byType(Scrollbar), findsOneWidget);
+      expect(find.byKey(const Key('reports-hub-my-reports')), findsOneWidget);
+      expect(find.byKey(const Key('reports-hub-news')), findsOneWidget);
+      expect(
+        find.byKey(const Key('my-reports-status-switcher')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('my-reports-sort-btn')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('reports-hub-news')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AreaNewsBody), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

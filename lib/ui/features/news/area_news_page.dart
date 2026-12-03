@@ -74,29 +74,6 @@ class AreaNewsPage extends StatelessWidget {
                             isHeader: true,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        IconButton.filledTonal(
-                          key: const Key('news-quick-report-btn'),
-                          tooltip: tr.primary('រាយការណ៍បញ្ហា', 'Report issue'),
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.tealSoft,
-                            foregroundColor: AppColors.tealDark,
-                            minimumSize: const Size(48, 48),
-                          ),
-                          icon: const Icon(
-                            Icons.add_a_photo_outlined,
-                            size: 20,
-                          ),
-                          onPressed: () {
-                            HapticFeedback.selectionClick();
-                            Navigator.push<void>(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => const ReportWizardPage(),
-                              ),
-                            );
-                          },
-                        ),
                       ],
                     ),
                   ),
@@ -887,23 +864,23 @@ class _AreaNewsReportCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  Text(
+                    tr.primary(report.khmerTitle, report.englishTitle),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Expanded(
-                        child: Text(
-                          tr.primary(report.khmerTitle, report.englishTitle),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      if (report.isMine) ...[
+                      if (report.isMine)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 7,
@@ -922,22 +899,17 @@ class _AreaNewsReportCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 5),
-                      ],
-                      if (report.syncStatus != SyncStatus.synced) ...[
+                      if (report.syncStatus != SyncStatus.synced)
                         SyncStatusBadge(
                           status: report.syncStatus,
                           bilingual: tr,
                         ),
-                        const SizedBox(width: 5),
-                      ],
                       PriorityBadge(
                         breakdown: report.priority,
                         bilingual: tr,
                         compact: true,
                       ),
-                      if (showNumericScore) ...[
-                        const SizedBox(width: 4),
+                      if (showNumericScore)
                         Text(
                           report.priority.rawScore.toStringAsFixed(1),
                           style: AppFonts.displayStyle(
@@ -947,7 +919,6 @@ class _AreaNewsReportCard extends StatelessWidget {
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 3),
@@ -1016,30 +987,36 @@ class _AreaNewsReportCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      for (var i = 1; i <= 4; i++) ...[
-                        Expanded(
-                          child: Container(
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: i <= stage
-                                  ? (report.status == ReportStatus.resolved
-                                        ? AppColors.success
-                                        : (i == stage &&
-                                                  report.status ==
-                                                      ReportStatus
-                                                          .crewDispatched
-                                              ? const Color(0xFFB35300)
-                                              : AppColors.teal))
-                                  : AppColors.inputBorder,
-                              borderRadius: BorderRadius.circular(999),
+                  Semantics(
+                    label: tr.primary(
+                      'ដំណាក់កាល $stage នៃ 4៖ ${tr.statusPrimary(report.status)}',
+                      'Stage $stage of 4: ${tr.statusPrimary(report.status)}',
+                    ),
+                    child: Row(
+                      children: [
+                        for (var i = 1; i <= 4; i++) ...[
+                          Expanded(
+                            child: Container(
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: i <= stage
+                                    ? (report.status == ReportStatus.resolved
+                                          ? AppColors.success
+                                          : (i == stage &&
+                                                    report.status ==
+                                                        ReportStatus
+                                                            .crewDispatched
+                                                ? const Color(0xFFB35300)
+                                                : AppColors.teal))
+                                    : AppColors.inputBorder,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
                             ),
                           ),
-                        ),
-                        if (i < 4) const SizedBox(width: 4),
+                          if (i < 4) const SizedBox(width: 4),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 7),
                   Row(

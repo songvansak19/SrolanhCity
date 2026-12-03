@@ -224,7 +224,7 @@ class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
                       final opacity = reduceMotion
                           ? 1.0
                           : 1.0 - (absDelta * 0.18);
-                      final parallaxX = reduceMotion ? 0.0 : signedDelta * 14.0;
+                      final parallaxX = reduceMotion ? 0.0 : signedDelta * 8.0;
 
                       return Padding(
                         padding: const EdgeInsets.symmetric(
@@ -414,7 +414,7 @@ class _BannerSplitCard extends StatelessWidget {
                             child: Transform.translate(
                               offset: Offset(parallaxX, 0),
                               child: Transform.scale(
-                                scale: 1.06,
+                                scale: 1.14,
                                 child: Image.asset(
                                   item.assetPath,
                                   fit: BoxFit.cover,

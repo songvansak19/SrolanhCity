@@ -7,8 +7,11 @@ import '../../../domain/services/relative_time_formatter.dart';
 import '../../core/l10n.dart';
 import '../../core/report_scope.dart';
 import '../../core/theme.dart';
+import '../../core/widgets/atmospheric_top_backdrop.dart';
 import '../../core/widgets/bilingual_text.dart';
+import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/live_time_text.dart';
+import '../../core/widgets/motion.dart';
 import '../../core/widgets/offline_sync_banner.dart';
 import '../../core/widgets/priority_badge.dart';
 import '../../core/widgets/report_photo.dart';
@@ -106,6 +109,9 @@ class _MyReportsPageState extends State<MyReportsPage> {
   Widget build(BuildContext context) {
     final repo = ReportScope.of(context);
     final tr = Bilingual(repo.settings.englishFirst);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final topInset = MediaQuery.viewPaddingOf(context).top;
+    final bottomInset = BottomPadding.of(context, minimum: 28);
     final allMine = repo.myReports;
     final filtered = switch (_filter) {
       _ReportFilter.all => List<CivicReport>.of(allMine),
@@ -117,305 +123,636 @@ class _MyReportsPageState extends State<MyReportsPage> {
     ReportRepository.sortReportsInPlace(filtered, _sort);
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
-                  child: Row(
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: AppColors.cardShadow,
-                        ),
-                        child: IconButton(
-                          tooltip: tr.primary('ត្រឡប់', 'Back'),
-                          icon: const Icon(Icons.arrow_back),
-                          onPressed: () => Navigator.pop(context),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: BilingualText(
-                          bilingual: tr,
-                          khmer: _tab == ReportsHubTab.myReports
-                              ? 'របាយការណ៍របស់ខ្ញុំ'
-                              : 'ព័ត៌មានតំបន់',
-                          english: _tab == ReportsHubTab.myReports
-                              ? 'My reports'
-                              : 'Area news',
-                          fontSize: 18,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Top 2-Tab Hub Switcher: My Reports | Area News
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: AppColors.mutedSurface,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _HubTabButton(
-                            key: const Key('reports-hub-my-reports'),
-                            icon: Icons.assignment_outlined,
-                            label: tr.primary(
-                              'របាយការណ៍ខ្ញុំ (${allMine.length})',
-                              'My Reports (${allMine.length})',
-                            ),
-                            selected: _tab == ReportsHubTab.myReports,
-                            onTap: () {
-                              if (_tab == ReportsHubTab.myReports) return;
-                              HapticFeedback.selectionClick();
-                              setState(() => _tab = ReportsHubTab.myReports);
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: _HubTabButton(
-                            key: const Key('reports-hub-news'),
-                            icon: Icons.newspaper_outlined,
-                            label: tr.primary('ព័ត៌មានតំបន់', 'Area News'),
-                            selected: _tab == ReportsHubTab.news,
-                            onTap: () {
-                              if (_tab == ReportsHubTab.news) return;
-                              HapticFeedback.selectionClick();
-                              setState(() => _tab = ReportsHubTab.news);
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                if (_tab == ReportsHubTab.news)
-                  const Expanded(child: AreaNewsBody())
-                else ...[
+      backgroundColor: AppColors.paper,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const Positioned.fill(
+            child: AtmosphericTopBackdrop(showSaffronBloom: false),
+          ),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
+                children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                    padding: EdgeInsets.fromLTRB(18, topInset + 8, 18, 6),
                     child: Row(
                       children: [
-                        Expanded(
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                _FilterPill(
-                                  label: tr.paired(
-                                    'ទាំងអស់ (${allMine.length})',
-                                    'All (${allMine.length})',
-                                  ),
-                                  selected: _filter == _ReportFilter.all,
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    setState(() => _filter = _ReportFilter.all);
-                                  },
-                                ),
-                                const SizedBox(width: 8),
-                                _FilterPill(
-                                  label: tr.paired('កំពុងដោះស្រាយ', 'Active'),
-                                  selected: _filter == _ReportFilter.active,
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    setState(
-                                      () => _filter = _ReportFilter.active,
-                                    );
-                                  },
-                                ),
-                                const SizedBox(width: 8),
-                                _FilterPill(
-                                  label: tr.paired('ជួសជុលរួច', 'Resolved'),
-                                  selected: _filter == _ReportFilter.resolved,
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    setState(
-                                      () => _filter = _ReportFilter.resolved,
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.inputBorder),
+                            boxShadow: AppColors.cardShadow,
+                          ),
+                          child: IconButton(
+                            tooltip: tr.primary('ត្រឡប់', 'Back'),
+                            icon: const Icon(Icons.arrow_back),
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              Navigator.pop(context);
+                            },
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        PopupMenuButton<ReportSortOption>(
-                          key: const Key('my-reports-sort-btn'),
-                          initialValue: _sort,
-                          onSelected: (value) {
-                            HapticFeedback.selectionClick();
-                            setState(() => _sort = value);
-                          },
-                          itemBuilder: (_) => [
-                            for (final option in ReportSortOption.values)
-                              PopupMenuItem<ReportSortOption>(
-                                key: Key('my-reports-sort-${option.name}'),
-                                value: option,
-                                child: Text(
-                                  tr.primary(
-                                    option.khmerLabel,
-                                    option.englishLabel,
-                                  ),
-                                  style: TextStyle(
-                                    fontWeight: _sort == option
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: _sort == option
-                                        ? AppColors.teal
-                                        : AppColors.ink,
-                                  ),
-                                ),
-                              ),
-                          ],
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _sort == ReportSortOption.highestPriority
-                                  ? AppColors.saffronSoft
-                                  : AppColors.mutedSurface,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.sort_rounded,
-                                  size: 15,
-                                  color:
-                                      _sort == ReportSortOption.highestPriority
-                                      ? AppColors.saffronInk
-                                      : AppColors.ink,
-                                ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  _sort == ReportSortOption.highestPriority
-                                      ? 'P5→P1'
-                                      : tr.primary('តម្រៀប', 'Sort'),
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color:
-                                        _sort ==
-                                            ReportSortOption.highestPriority
-                                        ? AppColors.saffronInk
-                                        : AppColors.ink,
-                                  ),
-                                ),
-                              ],
-                            ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: BilingualText(
+                            bilingual: tr,
+                            khmer: _tab == ReportsHubTab.myReports
+                                ? 'របាយការណ៍របស់ខ្ញុំ'
+                                : 'ព័ត៌មានតំបន់',
+                            english: _tab == ReportsHubTab.myReports
+                                ? 'My reports'
+                                : 'Area news',
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            isHeader: true,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  Expanded(
-                    child: filtered.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(28),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 68,
-                                    height: 68,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.tealSoft,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.assignment_outlined,
-                                      size: 32,
-                                      color: AppColors.teal,
-                                    ),
+
+                  // Sliding 2-Tab Hub Switcher: My Reports | Area News
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: AppColors.mutedSurface,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: AnimatedAlign(
+                              alignment: _tab == ReportsHubTab.myReports
+                                  ? Alignment.centerLeft
+                                  : Alignment.centerRight,
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : AppMotion.fast,
+                              curve: AppMotion.easeInOut,
+                              child: FractionallySizedBox(
+                                widthFactor: 0.5,
+                                heightFactor: 1.0,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(13),
+                                    boxShadow: AppColors.cardShadow,
                                   ),
-                                  const SizedBox(height: 14),
-                                  BilingualText(
-                                    bilingual: tr,
-                                    khmer: 'មិនទាន់មានរបាយការណ៍នៅផ្នែកនេះទេ',
-                                    english: 'No reports in this filter yet',
-                                    fontSize: 15,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                  const SizedBox(height: 16),
-                                  FilledButton.icon(
-                                    onPressed: () => Navigator.push<void>(
-                                      context,
-                                      MaterialPageRoute<void>(
-                                        builder: (_) =>
-                                            const ReportWizardPage(),
-                                      ),
-                                    ),
-                                    icon: const Icon(
-                                      Icons.add_a_photo_outlined,
-                                    ),
-                                    label: Text(
-                                      tr.paired(
-                                        'រាយការណ៍បញ្ហា',
-                                        'Report issue',
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
-                          )
-                        : RefreshIndicator(
-                            color: AppColors.teal,
-                            onRefresh: () async {
-                              await Future<void>.delayed(
-                                const Duration(milliseconds: 280),
-                              );
-                            },
-                            child: ListView.separated(
-                              padding: const EdgeInsets.fromLTRB(18, 2, 18, 24),
-                              itemCount: filtered.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 12),
-                              itemBuilder: (context, index) {
-                                final report = filtered[index];
-                                final stage = report.status.stageNumber;
-                                return _MyReportCard(
-                                  report: report,
-                                  stage: stage,
-                                  tr: tr,
-                                  onTap: () => Navigator.push<void>(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          TrackingPage(reportId: report.id),
-                                    ),
-                                  ),
-                                  onRemove: () =>
-                                      _confirmRemoveReport(context, report, tr),
-                                );
-                              },
-                            ),
                           ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _HubTabButton(
+                                  key: const Key('reports-hub-my-reports'),
+                                  icon: Icons.assignment_outlined,
+                                  label: tr.primary(
+                                    'របាយការណ៍ខ្ញុំ (${allMine.length})',
+                                    'My Reports (${allMine.length})',
+                                  ),
+                                  selected: _tab == ReportsHubTab.myReports,
+                                  onTap: () {
+                                    if (_tab == ReportsHubTab.myReports) return;
+                                    HapticFeedback.selectionClick();
+                                    setState(
+                                      () => _tab = ReportsHubTab.myReports,
+                                    );
+                                  },
+                                ),
+                              ),
+                              Expanded(
+                                child: _HubTabButton(
+                                  key: const Key('reports-hub-news'),
+                                  icon: Icons.newspaper_outlined,
+                                  label: tr.primary(
+                                    'ព័ត៌មានតំបន់',
+                                    'Area News',
+                                  ),
+                                  selected: _tab == ReportsHubTab.news,
+                                  onTap: () {
+                                    if (_tab == ReportsHubTab.news) return;
+                                    HapticFeedback.selectionClick();
+                                    setState(() => _tab = ReportsHubTab.news);
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
+
+                  if (_tab == ReportsHubTab.news)
+                    const Expanded(child: AreaNewsBody())
+                  else
+                    Expanded(
+                      child: RefreshIndicator(
+                        color: AppColors.teal,
+                        onRefresh: () async {
+                          HapticFeedback.selectionClick();
+                          if (repo.isOnline) {
+                            await repo.refreshFromBackend();
+                          } else {
+                            await Future<void>.delayed(
+                              const Duration(milliseconds: 220),
+                            );
+                          }
+                        },
+                        child: Scrollbar(
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: EdgeInsets.only(top: 2, bottom: bottomInset),
+                            children: [
+                              // Sliding 3-Segment Status Switcher (matching AreaNewsPage & AlertsPage)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                ),
+                                child: Container(
+                                  key: const Key('my-reports-status-switcher'),
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.mutedSurface,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Stack(
+                                    children: [
+                                      Positioned.fill(
+                                        child: AnimatedAlign(
+                                          alignment: switch (_filter) {
+                                            _ReportFilter.all =>
+                                              Alignment.centerLeft,
+                                            _ReportFilter.active =>
+                                              Alignment.center,
+                                            _ReportFilter.resolved =>
+                                              Alignment.centerRight,
+                                          },
+                                          duration: reduceMotion
+                                              ? Duration.zero
+                                              : AppMotion.fast,
+                                          curve: AppMotion.easeInOut,
+                                          child: FractionallySizedBox(
+                                            widthFactor: 1 / 3,
+                                            heightFactor: 1.0,
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                color: Colors.white,
+                                                borderRadius:
+                                                    BorderRadius.circular(13),
+                                                boxShadow: AppColors.cardShadow,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: _MyReportStatusPill(
+                                              label: tr.paired(
+                                                'ទាំងអស់',
+                                                'All',
+                                              ),
+                                              selected:
+                                                  _filter == _ReportFilter.all,
+                                              onTap: () {
+                                                if (_filter ==
+                                                    _ReportFilter.all) {
+                                                  return;
+                                                }
+                                                HapticFeedback.selectionClick();
+                                                setState(
+                                                  () => _filter =
+                                                      _ReportFilter.all,
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                          Expanded(
+                                            child: _MyReportStatusPill(
+                                              label: tr.paired(
+                                                'កំពុងជួសជុល',
+                                                'Active',
+                                              ),
+                                              selected:
+                                                  _filter ==
+                                                  _ReportFilter.active,
+                                              onTap: () {
+                                                if (_filter ==
+                                                    _ReportFilter.active) {
+                                                  return;
+                                                }
+                                                HapticFeedback.selectionClick();
+                                                setState(
+                                                  () => _filter =
+                                                      _ReportFilter.active,
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                          Expanded(
+                                            child: _MyReportStatusPill(
+                                              label: tr.paired(
+                                                'រួចរាល់',
+                                                'Done',
+                                              ),
+                                              selected:
+                                                  _filter ==
+                                                  _ReportFilter.resolved,
+                                              onTap: () {
+                                                if (_filter ==
+                                                    _ReportFilter.resolved) {
+                                                  return;
+                                                }
+                                                HapticFeedback.selectionClick();
+                                                setState(
+                                                  () => _filter =
+                                                      _ReportFilter.resolved,
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+
+                              // Compact Result Summary + Sort Menu
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  4,
+                                  18,
+                                  4,
+                                ),
+                                child: LayoutBuilder(
+                                  builder: (context, _) {
+                                    final isLargeText =
+                                        MediaQuery.textScalerOf(
+                                          context,
+                                        ).scale(1.0) >=
+                                        1.5;
+                                    final summaryText = Text(
+                                      tr.primary(
+                                        'របាយការណ៍ (${filtered.length})',
+                                        '${filtered.length} report(s)',
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.muted,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    );
+                                    final sortMenu =
+                                        PopupMenuButton<ReportSortOption>(
+                                          key: const Key('my-reports-sort-btn'),
+                                          initialValue: _sort,
+                                          onSelected: (value) {
+                                            HapticFeedback.selectionClick();
+                                            setState(() => _sort = value);
+                                          },
+                                          itemBuilder: (_) => [
+                                            for (final option
+                                                in ReportSortOption.values)
+                                              PopupMenuItem<ReportSortOption>(
+                                                key: Key(
+                                                  'my-reports-sort-${option.name}',
+                                                ),
+                                                value: option,
+                                                child: Row(
+                                                  children: [
+                                                    Icon(
+                                                      option ==
+                                                              ReportSortOption
+                                                                  .highestPriority
+                                                          ? Icons
+                                                                .priority_high_rounded
+                                                          : option ==
+                                                                ReportSortOption
+                                                                    .mostAffected
+                                                          ? Icons
+                                                                .groups_outlined
+                                                          : Icons
+                                                                .schedule_rounded,
+                                                      size: 17,
+                                                      color: _sort == option
+                                                          ? AppColors.teal
+                                                          : AppColors.muted,
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Text(
+                                                      tr.primary(
+                                                        option.khmerLabel,
+                                                        option.englishLabel,
+                                                      ),
+                                                      style: TextStyle(
+                                                        fontWeight:
+                                                            _sort == option
+                                                            ? FontWeight.w700
+                                                            : FontWeight.w500,
+                                                        color: _sort == option
+                                                            ? AppColors.teal
+                                                            : AppColors.ink,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                          ],
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              minHeight: 48,
+                                            ),
+                                            child: Center(
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 7,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color:
+                                                      _sort ==
+                                                          ReportSortOption
+                                                              .highestPriority
+                                                      ? AppColors.saffronSoft
+                                                      : AppColors.mutedSurface,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        999,
+                                                      ),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      Icons.sort_rounded,
+                                                      size: 14,
+                                                      color:
+                                                          _sort ==
+                                                              ReportSortOption
+                                                                  .highestPriority
+                                                          ? AppColors.saffronInk
+                                                          : AppColors.ink,
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      tr.primary(
+                                                        _sort.khmerLabel,
+                                                        _sort.englishLabel,
+                                                      ),
+                                                      style: TextStyle(
+                                                        fontSize: 11.5,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color:
+                                                            _sort ==
+                                                                ReportSortOption
+                                                                    .highestPriority
+                                                            ? AppColors
+                                                                  .saffronInk
+                                                            : AppColors.ink,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 2),
+                                                    Icon(
+                                                      Icons
+                                                          .keyboard_arrow_down_rounded,
+                                                      size: 15,
+                                                      color:
+                                                          _sort ==
+                                                              ReportSortOption
+                                                                  .highestPriority
+                                                          ? AppColors.saffronInk
+                                                          : AppColors.muted,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        );
+
+                                    if (isLargeText) {
+                                      return Wrap(
+                                        spacing: 8,
+                                        runSpacing: 4,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [summaryText, sortMenu],
+                                      );
+                                    }
+
+                                    return Row(
+                                      children: [
+                                        Expanded(child: summaryText),
+                                        sortMenu,
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ),
+
+                              // Animated Feed OR Elevated Empty Fallback (matching AreaNewsPage & AlertsPage)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                ),
+                                child: AnimatedSwitcher(
+                                  duration: reduceMotion
+                                      ? Duration.zero
+                                      : AppMotion.fast,
+                                  switchInCurve: AppMotion.easeOut,
+                                  switchOutCurve: AppMotion.easeOut,
+                                  child: filtered.isEmpty
+                                      ? Container(
+                                          key: ValueKey(
+                                            'my-reports-empty-$_filter',
+                                          ),
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.fromLTRB(
+                                            22,
+                                            26,
+                                            22,
+                                            24,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(
+                                              24,
+                                            ),
+                                            border: Border.all(
+                                              color: AppColors.border,
+                                            ),
+                                            boxShadow: AppColors.cardShadow,
+                                          ),
+                                          child: Column(
+                                            children: [
+                                              Container(
+                                                width: 56,
+                                                height: 56,
+                                                decoration: const BoxDecoration(
+                                                  color: AppColors.tealSoft,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                child: const Icon(
+                                                  Icons.assignment_outlined,
+                                                  size: 28,
+                                                  color: AppColors.teal,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 12),
+                                              BilingualText(
+                                                bilingual: tr,
+                                                khmer:
+                                                    'មិនទាន់មានរបាយការណ៍នៅផ្នែកនេះទេ',
+                                                english:
+                                                    'No reports in this filter yet',
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.w700,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.center,
+                                                textAlign: TextAlign.center,
+                                              ),
+                                              const SizedBox(height: 16),
+                                              Wrap(
+                                                spacing: 10,
+                                                runSpacing: 10,
+                                                alignment: WrapAlignment.center,
+                                                children: [
+                                                  if (_filter !=
+                                                      _ReportFilter.all)
+                                                    OutlinedButton.icon(
+                                                      style:
+                                                          OutlinedButton.styleFrom(
+                                                            minimumSize:
+                                                                const Size(
+                                                                  48,
+                                                                  48,
+                                                                ),
+                                                          ),
+                                                      onPressed: () {
+                                                        HapticFeedback.selectionClick();
+                                                        setState(
+                                                          () => _filter =
+                                                              _ReportFilter.all,
+                                                        );
+                                                      },
+                                                      icon: const Icon(
+                                                        Icons
+                                                            .filter_alt_off_outlined,
+                                                        size: 18,
+                                                      ),
+                                                      label: Text(
+                                                        tr.primary(
+                                                          'បង្ហាញទាំងអស់',
+                                                          'Reset filter',
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  FilledButton.icon(
+                                                    style: FilledButton.styleFrom(
+                                                      minimumSize: const Size(
+                                                        48,
+                                                        48,
+                                                      ),
+                                                    ),
+                                                    onPressed: () {
+                                                      HapticFeedback.selectionClick();
+                                                      Navigator.push<void>(
+                                                        context,
+                                                        MaterialPageRoute<void>(
+                                                          builder: (_) =>
+                                                              const ReportWizardPage(),
+                                                        ),
+                                                      );
+                                                    },
+                                                    icon: const Icon(
+                                                      Icons
+                                                          .add_a_photo_outlined,
+                                                      size: 18,
+                                                    ),
+                                                    label: Text(
+                                                      tr.paired(
+                                                        'រាយការណ៍បញ្ហា',
+                                                        'Report issue',
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      : Column(
+                                          key: ValueKey(
+                                            'my-reports-list-$_filter-$_sort',
+                                          ),
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            for (
+                                              var i = 0;
+                                              i < filtered.length;
+                                              i++
+                                            ) ...[
+                                              if (i > 0)
+                                                const SizedBox(height: 12),
+                                              _MyReportCard(
+                                                report: filtered[i],
+                                                stage: filtered[i]
+                                                    .status
+                                                    .stageNumber,
+                                                tr: tr,
+                                                onTap: () {
+                                                  HapticFeedback.selectionClick();
+                                                  Navigator.push<void>(
+                                                    context,
+                                                    MaterialPageRoute<void>(
+                                                      builder: (_) =>
+                                                          TrackingPage(
+                                                            reportId:
+                                                                filtered[i].id,
+                                                          ),
+                                                    ),
+                                                  );
+                                                },
+                                                onRemove: () =>
+                                                    _confirmRemoveReport(
+                                                      context,
+                                                      filtered[i],
+                                                      tr,
+                                                    ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -441,8 +778,11 @@ class _MyReportCard extends StatelessWidget {
     return LiveWithdrawalCountdown(
       report: report,
       builder: (context, canWithdraw, remaining) {
-        return InkWell(
-          onTap: onTap,
+        return Semantics(
+          button: true,
+          container: true,
+          child: InkWell(
+            onTap: onTap,
           borderRadius: BorderRadius.circular(24),
           child: Container(
             padding: const EdgeInsets.all(14),
@@ -475,31 +815,30 @@ class _MyReportCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Text(
+                            tr.primary(
+                              report.khmerTitle,
+                              report.englishTitle,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  tr.primary(
-                                    report.khmerTitle,
-                                    report.englishTitle,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
-                                    color: AppColors.ink,
-                                  ),
-                                ),
-                              ),
-                              if (report.syncStatus != SyncStatus.synced) ...[
-                                const SizedBox(width: 6),
+                              if (report.syncStatus != SyncStatus.synced)
                                 SyncStatusBadge(
                                   status: report.syncStatus,
                                   bilingual: tr,
                                 ),
-                              ],
-                              const SizedBox(width: 8),
                               PriorityBadge(
                                 breakdown: report.priority,
                                 bilingual: tr,
@@ -577,8 +916,10 @@ class _MyReportCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 7),
                           Semantics(
-                            label:
-                                'Stage $stage of 4: ${tr.statusPrimary(report.status)}',
+                            label: tr.primary(
+                              'ដំណាក់កាល $stage នៃ 4៖ ${tr.statusPrimary(report.status)}',
+                              'Stage $stage of 4: ${tr.statusPrimary(report.status)}',
+                            ),
                             child: Row(
                               children: [
                                 for (var i = 1; i <= 4; i++) ...[
@@ -594,9 +935,9 @@ class _MyReportCard extends StatelessWidget {
                                                             report.status ==
                                                                 ReportStatus
                                                                     .crewDispatched
-                                                        ? AppColors.saffron
+                                                        ? const Color(0xFFB35300)
                                                         : AppColors.teal))
-                                            : AppColors.border,
+                                            : AppColors.inputBorder,
                                         borderRadius: BorderRadius.circular(
                                           999,
                                         ),
@@ -684,11 +1025,10 @@ class _MyReportCard extends StatelessWidget {
                           style: TextButton.styleFrom(
                             foregroundColor: AppColors.danger,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
+                              horizontal: 10,
+                              vertical: 8,
                             ),
-                            minimumSize: const Size(48, 34),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            minimumSize: const Size(48, 48),
                           ),
                           icon: const Icon(
                             Icons.delete_outline_rounded,
@@ -709,6 +1049,7 @@ class _MyReportCard extends StatelessWidget {
               ],
             ),
           ),
+        ),
         );
       },
     );
@@ -731,47 +1072,48 @@ class _HubTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(13),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(13),
-          boxShadow: selected ? AppColors.cardShadow : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: selected ? AppColors.teal : AppColors.muted,
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? AppColors.ink : AppColors.muted,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
+                  color: selected ? AppColors.teal : AppColors.muted,
                 ),
-              ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? AppColors.ink : AppColors.muted,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _FilterPill extends StatelessWidget {
-  const _FilterPill({
+class _MyReportStatusPill extends StatelessWidget {
+  const _MyReportStatusPill({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -783,22 +1125,29 @@ class _FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.ink : AppColors.mutedSurface,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? AppColors.paper : AppColors.ink,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  color: selected ? AppColors.ink : AppColors.muted,
+                ),
+              ),
+            ),
           ),
         ),
       ),

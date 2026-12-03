@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -402,6 +404,7 @@ class _HomePageState extends State<HomePage>
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Container(
+                      key: const Key('home-feed-card'),
                       clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
                         color: Colors.white,
@@ -456,6 +459,7 @@ class _HomePageState extends State<HomePage>
                                             fontSize: 16.5,
                                             fontWeight: FontWeight.w700,
                                             color: Colors.white,
+                                            maxLines: 1,
                                             isHeader: true,
                                           ),
                                         ),
@@ -602,272 +606,31 @@ class _HomePageState extends State<HomePage>
 
                           Padding(
                             padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
-                            child: AnimatedSwitcher(
-                              duration: reduceMotion
-                                  ? Duration.zero
-                                  : AppMotion.fast,
-                              switchInCurve: AppMotion.easeOut,
-                              switchOutCurve: AppMotion.easeOut,
-                              layoutBuilder:
-                                  (currentChild, previousChildren) => Stack(
-                                    alignment: Alignment.topCenter,
-                                    children: [
-                                      ...previousChildren,
-                                      ?currentChild,
-                                    ],
-                                  ),
-                              transitionBuilder: (child, animation) {
-                                final fade = FadeTransition(
-                                  opacity: animation,
-                                  child: child,
-                                );
-                                if (reduceMotion) return fade;
-                                final isMyReports =
-                                    child.key ==
-                                    const ValueKey(_HomeFeedSection.myReports);
-                                final offsetX = isMyReports ? -0.03 : 0.03;
-                                return SlideTransition(
-                                  position: Tween<Offset>(
-                                    begin: Offset(offsetX, 0),
-                                    end: Offset.zero,
-                                  ).animate(animation),
-                                  child: fade,
-                                );
-                              },
-                              child: _section == _HomeFeedSection.myReports
-                                  ? Column(
-                                      key: const ValueKey(
-                                        _HomeFeedSection.myReports,
-                                      ),
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        if (activeReports.isEmpty)
-                                          Container(
-                                            width: double.infinity,
-                                            padding: const EdgeInsets.all(20),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.paper,
-                                              borderRadius:
-                                                  BorderRadius.circular(22),
-                                              border: Border.all(
-                                                color: AppColors.border,
-                                              ),
-                                            ),
-                                            child: Column(
-                                              children: [
-                                                Container(
-                                                  width: 44,
-                                                  height: 44,
-                                                  decoration:
-                                                      const BoxDecoration(
-                                                        color:
-                                                            AppColors.tealSoft,
-                                                        shape: BoxShape.circle,
-                                                      ),
-                                                  child: const Icon(
-                                                    Icons.track_changes_rounded,
-                                                    size: 22,
-                                                    color: AppColors.teal,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 10),
-                                                Text(
-                                                  tr.primary(
-                                                    'មិនទាន់មានរបាយការណ៍កំពុងតាមដានទេ',
-                                                    'No active reports being tracked yet.',
-                                                  ),
-                                                  textAlign: TextAlign.center,
-                                                  style: const TextStyle(
-                                                    color: AppColors.ink,
-                                                    fontWeight: FontWeight.w600,
-                                                    fontSize: 13,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 12),
-                                                OutlinedButton.icon(
-                                                  onPressed: widget.onReport,
-                                                  style: OutlinedButton.styleFrom(
-                                                    minimumSize: const Size(
-                                                      48,
-                                                      48,
-                                                    ),
-                                                    foregroundColor:
-                                                        AppColors.teal,
-                                                    side: const BorderSide(
-                                                      color: AppColors.teal,
-                                                    ),
-                                                    shape: RoundedRectangleBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            999,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                  icon: const Icon(
-                                                    Icons.add_a_photo_outlined,
-                                                    size: 16,
-                                                  ),
-                                                  label: Text(
-                                                    tr.primary(
-                                                      'រាយការណ៍បញ្ហាដំបូង',
-                                                      'Report first issue',
-                                                    ),
-                                                    style: const TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      fontSize: 12.5,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          )
-                                        else
-                                          for (final report
-                                              in activeReports.take(2)) ...[
-                                            _TrackingSummaryCard(
-                                              report: report,
-                                              tr: tr,
-                                              onTap: () => Navigator.push<void>(
-                                                context,
-                                                MaterialPageRoute<void>(
-                                                  builder: (_) => TrackingPage(
-                                                    reportId: report.id,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(height: 12),
-                                          ],
-                                      ],
-                                    )
-                                  : Column(
-                                      key: const ValueKey(
-                                        _HomeFeedSection.areaNews,
-                                      ),
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        Wrap(
-                                          spacing: 6,
-                                          runSpacing: 4,
-                                          crossAxisAlignment:
-                                              WrapCrossAlignment.center,
-                                          alignment:
-                                              WrapAlignment.spaceBetween,
-                                          children: [
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 11,
-                                                    vertical: 5,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: AppColors.tealSoft,
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  const Icon(
-                                                    Icons.location_city_rounded,
-                                                    size: 13,
-                                                    color: AppColors.teal,
-                                                  ),
-                                                  const SizedBox(width: 5),
-                                                  Flexible(
-                                                    child: Text(
-                                                      tr.primary(
-                                                        newsAreaLabel.khmer,
-                                                        newsAreaLabel.english,
-                                                      ),
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: const TextStyle(
-                                                        fontSize: 11,
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                        color:
-                                                            AppColors.tealDark,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            TextButton(
-                                              key: const Key(
-                                                'open-area-news-btn',
-                                              ),
-                                              onPressed: () =>
-                                                  Navigator.push<void>(
-                                                    context,
-                                                    MaterialPageRoute<void>(
-                                                      builder: (_) =>
-                                                          const AreaNewsPage(),
-                                                    ),
-                                                  ),
-                                              style: TextButton.styleFrom(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 8,
-                                                    ),
-                                                minimumSize: const Size(48, 48),
-                                              ),
-                                              child: Text(
-                                                tr.primary(
-                                                  'ប្តូរខណ្ឌ/សង្កាត់',
-                                                  'Change district',
-                                                ),
-                                                style: const TextStyle(
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: AppColors.teal,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 10),
-                                        if (areaNewsReports.isEmpty)
-                                          _AreaNewsPreviewCard(
-                                            areaKhmer: newsAreaLabel.khmer,
-                                            areaEnglish: newsAreaLabel.english,
-                                            tr: tr,
-                                            onOpenNews: () =>
-                                                Navigator.push<void>(
-                                                  context,
-                                                  MaterialPageRoute<void>(
-                                                    builder: (_) =>
-                                                        const AreaNewsPage(),
-                                                  ),
-                                                ),
-                                          )
-                                        else
-                                          for (final report
-                                              in areaNewsReports.take(2)) ...[
-                                            _TrackingSummaryCard(
-                                              report: report,
-                                              tr: tr,
-                                              showMineBadge: report.isMine,
-                                              heroPrefix: 'home-news-photo',
-                                              onTap: () => Navigator.push<void>(
-                                                context,
-                                                MaterialPageRoute<void>(
-                                                  builder: (_) => TrackingPage(
-                                                    reportId: report.id,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(height: 12),
-                                          ],
-                                      ],
-                                    ),
+                            child: _EqualHeightTabDeck(
+                              key: const Key('home-feed-deck'),
+                              activeIndex:
+                                  _section == _HomeFeedSection.myReports
+                                  ? 0
+                                  : 1,
+                              animation: _feedBackdropController,
+                              reduceMotion: reduceMotion,
+                              children: [
+                                _buildMyReportsTab(
+                                  context,
+                                  tr: tr,
+                                  activeReports: activeReports,
+                                  isActive:
+                                      _section == _HomeFeedSection.myReports,
+                                ),
+                                _buildAreaNewsTab(
+                                  context,
+                                  tr: tr,
+                                  newsAreaLabel: newsAreaLabel,
+                                  areaNewsReports: areaNewsReports,
+                                  isActive:
+                                      _section == _HomeFeedSection.areaNews,
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -883,6 +646,247 @@ class _HomePageState extends State<HomePage>
         ),
       ],
     );
+  }
+
+  Widget _wrapTabActivity({required bool isActive, required Widget child}) {
+    return HeroMode(
+      enabled: isActive,
+      child: IgnorePointer(
+        ignoring: !isActive,
+        child: ExcludeSemantics(excluding: !isActive, child: child),
+      ),
+    );
+  }
+
+  Widget _buildMyReportsTab(
+    BuildContext context, {
+    required Bilingual tr,
+    required List<CivicReport> activeReports,
+    required bool isActive,
+  }) {
+    final visibleReports = activeReports.take(2).toList(growable: false);
+    final Widget body;
+    if (visibleReports.isEmpty) {
+      body = Container(
+        key: const ValueKey(_HomeFeedSection.myReports),
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.paper,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: const BoxDecoration(
+                color: AppColors.tealSoft,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.track_changes_rounded,
+                size: 22,
+                color: AppColors.teal,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              tr.primary(
+                'មិនទាន់មានរបាយការណ៍កំពុងតាមដានទេ',
+                'No active reports being tracked yet.',
+              ),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: widget.onReport,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                foregroundColor: AppColors.teal,
+                side: const BorderSide(color: AppColors.teal),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              icon: const Icon(Icons.add_a_photo_outlined, size: 16),
+              label: Text(
+                tr.primary('រាយការណ៍បញ្ហាដំបូង', 'Report first issue'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (visibleReports.length == 1) {
+      final report = visibleReports.first;
+      body = _FillRemainingColumn(
+        key: const ValueKey(_HomeFeedSection.myReports),
+        gap: 12,
+        top: _TrackingSummaryCard(
+          report: report,
+          tr: tr,
+          onTap: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => TrackingPage(reportId: report.id),
+            ),
+          ),
+        ),
+        bottom: _AddAnotherReportSlot(tr: tr, onTap: widget.onReport),
+      );
+    } else {
+      body = Align(
+        key: const ValueKey(_HomeFeedSection.myReports),
+        alignment: Alignment.topCenter,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < visibleReports.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              _TrackingSummaryCard(
+                report: visibleReports[i],
+                tr: tr,
+                onTap: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        TrackingPage(reportId: visibleReports[i].id),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+    return _wrapTabActivity(isActive: isActive, child: body);
+  }
+
+  Widget _buildAreaNewsTab(
+    BuildContext context, {
+    required Bilingual tr,
+    required ({String khmer, String english}) newsAreaLabel,
+    required List<CivicReport> areaNewsReports,
+    required bool isActive,
+  }) {
+    final visibleNews = areaNewsReports.take(2).toList(growable: false);
+    final headerRow = Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.spaceBetween,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+          decoration: BoxDecoration(
+            color: AppColors.tealSoft,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.location_city_rounded,
+                size: 13,
+                color: AppColors.teal,
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  tr.primary(newsAreaLabel.khmer, newsAreaLabel.english),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.tealDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        TextButton(
+          key: const Key('open-area-news-btn'),
+          onPressed: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const AreaNewsPage()),
+          ),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            minimumSize: const Size(48, 48),
+          ),
+          child: Text(
+            tr.primary('ប្តូរខណ្ឌ/សង្កាត់', 'Change district'),
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.teal,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final Widget body;
+    if (visibleNews.isEmpty) {
+      body = _FillRemainingColumn(
+        key: const ValueKey(_HomeFeedSection.areaNews),
+        gap: 10,
+        top: headerRow,
+        bottom: _AreaNewsPreviewCard(
+          areaKhmer: newsAreaLabel.khmer,
+          areaEnglish: newsAreaLabel.english,
+          tr: tr,
+          onOpenNews: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const AreaNewsPage()),
+          ),
+        ),
+      );
+    } else {
+      body = Align(
+        key: const ValueKey(_HomeFeedSection.areaNews),
+        alignment: Alignment.topCenter,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            headerRow,
+            const SizedBox(height: 10),
+            for (var i = 0; i < visibleNews.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              _TrackingSummaryCard(
+                report: visibleNews[i],
+                tr: tr,
+                showMineBadge: visibleNews[i].isMine,
+                heroPrefix: 'home-news-photo',
+                onTap: () => Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => TrackingPage(reportId: visibleNews[i].id),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+    return _wrapTabActivity(isActive: isActive, child: body);
   }
 }
 
@@ -906,13 +910,13 @@ class _FeedSectionBackdropPainter extends CustomPainter {
 
     // 1. Background gradient morphing Mekong Teal <-> Riverfront Dawn
     final topColor = Color.lerp(
-      const Color(0xFF005F51),
-      const Color(0xFF0A4E55),
+      const Color(0xFF004D42),
+      const Color(0xFF084046),
       t,
     )!;
     final bottomColor = Color.lerp(
-      const Color(0xFF138270),
-      const Color(0xFF1A716A),
+      const Color(0xFF0E685A),
+      const Color(0xFF125953),
       t,
     )!;
     canvas.drawRect(
@@ -1164,6 +1168,8 @@ class _AreaNewsPreviewCard extends StatelessWidget {
         boxShadow: AppColors.cardShadow,
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -1208,8 +1214,8 @@ class _AreaNewsPreviewCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           OutlinedButton.icon(
-            key: const Key('open-area-news-btn'),
             onPressed: onOpenNews,
+            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
             icon: const Icon(Icons.explore_outlined, size: 18),
             label: Text(tr.paired('បើកទំព័រព័ត៌មាន', 'Open Area News')),
           ),
@@ -1398,4 +1404,423 @@ class _TrackingSummaryCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DeckParentData extends ContainerBoxParentData<RenderBox> {}
+
+/// Dual-pass RenderObject deck that locks all tab children to the exact height
+/// of the tallest tab, preventing layout jumps while synchronizing crossfade
+/// and subtle horizontal slide with [animation].
+class _EqualHeightTabDeck extends MultiChildRenderObjectWidget {
+  const _EqualHeightTabDeck({
+    super.key,
+    required this.activeIndex,
+    required this.animation,
+    required this.reduceMotion,
+    required super.children,
+  });
+
+  final int activeIndex;
+  final Animation<double> animation;
+  final bool reduceMotion;
+
+  @override
+  MultiChildRenderObjectElement createElement() =>
+      _EqualHeightTabDeckElement(this);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderEqualHeightTabDeck(activeIndex, animation, reduceMotion);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderEqualHeightTabDeck renderObject,
+  ) {
+    renderObject
+      ..activeIndex = activeIndex
+      ..animation = animation
+      ..reduceMotion = reduceMotion;
+  }
+}
+
+class _EqualHeightTabDeckElement extends MultiChildRenderObjectElement {
+  _EqualHeightTabDeckElement(super.widget);
+
+  @override
+  void debugVisitOnstageChildren(ElementVisitor visitor) {
+    final activeIndex = (widget as _EqualHeightTabDeck).activeIndex;
+    var i = 0;
+    for (final child in children) {
+      if (i == activeIndex) {
+        visitor(child);
+        return;
+      }
+      i++;
+    }
+  }
+}
+
+class _RenderEqualHeightTabDeck extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _DeckParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _DeckParentData> {
+  _RenderEqualHeightTabDeck(
+    this._activeIndex,
+    this._animation,
+    this._reduceMotion,
+  );
+
+  int _activeIndex;
+  set activeIndex(int value) {
+    if (_activeIndex == value) return;
+    _activeIndex = value;
+    markNeedsPaint();
+    markNeedsSemanticsUpdate();
+  }
+
+  Animation<double> _animation;
+  set animation(Animation<double> value) {
+    if (identical(_animation, value)) return;
+    if (attached) _animation.removeListener(markNeedsPaint);
+    _animation = value;
+    if (attached) _animation.addListener(markNeedsPaint);
+    markNeedsPaint();
+  }
+
+  bool _reduceMotion;
+  set reduceMotion(bool value) {
+    if (_reduceMotion == value) return;
+    _reduceMotion = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _animation.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _animation.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _DeckParentData) {
+      child.parentData = _DeckParentData();
+    }
+  }
+
+  RenderBox? get _activeChild {
+    var i = 0;
+    var child = firstChild;
+    while (child != null) {
+      if (i == _activeIndex) return child;
+      i++;
+      child = childAfter(child);
+    }
+    return firstChild;
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) {
+    var maxH = 0.0;
+    var child = firstChild;
+    while (child != null) {
+      maxH = math.max(maxH, child.getMinIntrinsicHeight(width));
+      child = childAfter(child);
+    }
+    return maxH;
+  }
+
+  @override
+  double computeMaxIntrinsicHeight(double width) {
+    var maxH = 0.0;
+    var child = firstChild;
+    while (child != null) {
+      maxH = math.max(maxH, child.getMaxIntrinsicHeight(width));
+      child = childAfter(child);
+    }
+    return maxH;
+  }
+
+  @override
+  void performLayout() {
+    final w = constraints.maxWidth;
+    var maxHeight = 0.0;
+    var child = firstChild;
+    while (child != null) {
+      child.layout(
+        BoxConstraints(minWidth: w, maxWidth: w),
+        parentUsesSize: true,
+      );
+      maxHeight = math.max(maxHeight, child.size.height);
+      child = childAfter(child);
+    }
+
+    final tight = BoxConstraints.tightFor(width: w, height: maxHeight);
+    child = firstChild;
+    while (child != null) {
+      child.layout(tight, parentUsesSize: true);
+      (child.parentData as _DeckParentData).offset = Offset.zero;
+      child = childAfter(child);
+    }
+    size = constraints.constrain(Size(w, maxHeight));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final c0 = firstChild;
+    if (c0 == null) return;
+    final c1 = childAfter(c0);
+    if (c1 == null) {
+      context.paintChild(c0, offset);
+      return;
+    }
+
+    final t = _reduceMotion
+        ? _activeIndex.toDouble()
+        : Curves.easeInOutCubic.transform(_animation.value.clamp(0.0, 1.0));
+    final o0 = (1.0 - t).clamp(0.0, 1.0);
+    final o1 = t.clamp(0.0, 1.0);
+    final dx0 = _reduceMotion ? 0.0 : -12.0 * t;
+    final dx1 = _reduceMotion ? 0.0 : 12.0 * (1.0 - t);
+
+    void paintWithFade(RenderBox child, double opacity, double dx) {
+      if (opacity <= 0.005) return;
+      final childOffset = offset + Offset(dx, 0);
+      if (opacity >= 0.999) {
+        context.paintChild(child, childOffset);
+      } else {
+        context.pushOpacity(
+          childOffset,
+          (opacity * 255).round(),
+          (ctx, off) => ctx.paintChild(child, off),
+        );
+      }
+    }
+
+    paintWithFade(c0, o0, dx0);
+    paintWithFade(c1, o1, dx1);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    final active = _activeChild;
+    if (active == null) return false;
+    final parentData = active.parentData as _DeckParentData;
+    return result.addWithPaintOffset(
+      offset: parentData.offset,
+      position: position,
+      hitTest: (result, transformed) =>
+          active.hitTest(result, position: transformed),
+    );
+  }
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    final active = _activeChild;
+    if (active != null) visitor(active);
+  }
+}
+
+/// 2-child vertical layout that measures [top] + [gap] + [bottom] naturally
+/// under unbounded height, and expands [bottom] to fill any remaining matched
+/// height when laid out tightly inside [_EqualHeightTabDeck].
+class _FillRemainingColumn extends MultiChildRenderObjectWidget {
+  _FillRemainingColumn({
+    super.key,
+    required this.gap,
+    required Widget top,
+    required Widget bottom,
+  }) : super(children: [top, bottom]);
+
+  final double gap;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFillRemainingColumn(gap);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderFillRemainingColumn renderObject,
+  ) {
+    renderObject.gap = gap;
+  }
+}
+
+class _RenderFillRemainingColumn extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _DeckParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _DeckParentData> {
+  _RenderFillRemainingColumn(this._gap);
+
+  double _gap;
+  set gap(double value) {
+    if (_gap == value) return;
+    _gap = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _DeckParentData) {
+      child.parentData = _DeckParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final w = constraints.maxWidth;
+    final top = firstChild!;
+    final bottom = childAfter(top)!;
+
+    top.layout(BoxConstraints(minWidth: w, maxWidth: w), parentUsesSize: true);
+    final topH = top.size.height;
+    (top.parentData as _DeckParentData).offset = Offset.zero;
+
+    if (constraints.hasBoundedHeight) {
+      final rem = math.max(0.0, constraints.maxHeight - topH - _gap);
+      bottom.layout(
+        BoxConstraints.tightFor(width: w, height: rem),
+        parentUsesSize: true,
+      );
+      (bottom.parentData as _DeckParentData).offset = Offset(0, topH + _gap);
+      size = Size(w, constraints.maxHeight);
+    } else {
+      bottom.layout(
+        BoxConstraints(minWidth: w, maxWidth: w),
+        parentUsesSize: true,
+      );
+      (bottom.parentData as _DeckParentData).offset = Offset(0, topH + _gap);
+      size = Size(w, topH + _gap + bottom.size.height);
+    }
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+}
+
+class _AddAnotherReportSlot extends StatelessWidget {
+  const _AddAnotherReportSlot({required this.tr, required this.onTap});
+
+  final Bilingual tr;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      child: Material(
+        color: AppColors.paper,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          key: const Key('home-add-another-report-slot'),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          borderRadius: BorderRadius.circular(20),
+          child: CustomPaint(
+            painter: const _DashedRoundedBorderPainter(
+              color: AppColors.inputBorder,
+              radius: 20,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: const BoxDecoration(
+                          color: AppColors.tealSoft,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.add_a_photo_outlined,
+                          size: 17,
+                          color: AppColors.tealDark,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          tr.primary(
+                            'រាយការណ៍បញ្ហាផ្សេងទៀត',
+                            'Report another issue',
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.tealDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedRoundedBorderPainter extends CustomPainter {
+  const _DashedRoundedBorderPainter({
+    required this.color,
+    required this.radius,
+  });
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+
+    const dashLength = 6.0;
+    const gapLength = 5.0;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = math.min(distance + dashLength, metric.length);
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance += dashLength + gapLength;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRoundedBorderPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
 }
