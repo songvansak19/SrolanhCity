@@ -4084,6 +4084,118 @@ void main() {
       },
     );
   });
+
+  testWidgets(
+    'ReportWizard accepts Gallery photos without EXIF GPS and falls back to Step 3 live GPS',
+    (tester) async {
+      final repo = ReportRepository(
+        initialSettings: const AppSettings(englishFirst: true),
+      );
+      await tester.pumpWidget(
+        _wrapWithScope(
+          repo,
+          ReportWizardPage(
+            civicAiService: _UnconfiguredTestAiService(),
+            onPickMultiplePhotos: (limit) async => const [
+              PersistedPhotoResult(path: _testPhotoDataUri),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.byKey(const Key('step1-gallery-btn')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('step1-gallery-btn')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('step1-next-btn')))
+            .onPressed,
+        isNotNull,
+      );
+      expect(find.byKey(const Key('step1-photo-gps-pill')), findsOneWidget);
+      expect(
+        find.text('No GPS tag in photo — Step 3 will lock 150 m to live GPS'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Gallery photo lacks Cambodia camera EXIF GPS'),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'ReportWizard locks photo GPS pill when Gallery photo carries fresh Cambodia EXIF',
+    (tester) async {
+      final repo = ReportRepository(
+        initialSettings: const AppSettings(englishFirst: true),
+      );
+      await tester.pumpWidget(
+        _wrapWithScope(
+          repo,
+          ReportWizardPage(
+            civicAiService: _UnconfiguredTestAiService(),
+            onPickMultiplePhotos: (limit) async => [
+              PersistedPhotoResult(
+                path: _testPhotoDataUri,
+                exifMetadata: PhotoExifMetadata(
+                  coordinates: const LatLng(11.5564, 104.9282),
+                  capturedAt: DateTime.now().subtract(const Duration(hours: 1)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('step1-gallery-btn')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('step1-next-btn')))
+            .onPressed,
+        isNotNull,
+      );
+      expect(find.byKey(const Key('step1-photo-gps-pill')), findsOneWidget);
+      expect(find.textContaining('Photo GPS locked'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ReportWizard still rejects unsupported photo formats with bilingual SnackBar',
+    (tester) async {
+      final repo = ReportRepository(
+        initialSettings: const AppSettings(englishFirst: true),
+      );
+      await tester.pumpWidget(
+        _wrapWithScope(
+          repo,
+          ReportWizardPage(
+            civicAiService: _UnconfiguredTestAiService(),
+            onPickMultiplePhotos: (limit) async => const [
+              PersistedPhotoResult(path: '', unsupportedFormat: true),
+            ],
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('step1-gallery-btn')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('step1-next-btn')))
+            .onPressed,
+        isNull,
+      );
+      expect(
+        find.textContaining('unsupported format (e.g. HEIC)'),
+        findsOneWidget,
+      );
+    },
+  );
 }
 
 class _FakeLocationService extends LocationService {

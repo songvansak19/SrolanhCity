@@ -50,6 +50,8 @@ class ReportWizardPage extends StatefulWidget {
     this.audioRecorderService,
     this.civicAiService,
     this.ipGeolocationService,
+    this.onPickSinglePhoto,
+    this.onPickMultiplePhotos,
   });
 
   final IssueCategory initialCategory;
@@ -64,6 +66,10 @@ class ReportWizardPage extends StatefulWidget {
   final AudioRecorderService? audioRecorderService;
   final CivicAiService? civicAiService;
   final IpGeolocationService? ipGeolocationService;
+  final Future<PersistedPhotoResult?> Function(ImageSource source)?
+      onPickSinglePhoto;
+  final Future<List<PersistedPhotoResult>> Function(int limit)?
+      onPickMultiplePhotos;
 
   @override
   State<ReportWizardPage> createState() => _ReportWizardPageState();
@@ -207,58 +213,29 @@ class _ReportWizardPageState extends State<ReportWizardPage>
     Navigator.pop(context);
   }
 
-  bool _hasVerifiedCambodiaCameraExif(PhotoExifMetadata exif) {
-    final coords = exif.coordinates;
-    if (coords == null || !LocationService.isInsideCambodia(coords)) {
-      return false;
-    }
-    final capturedAt = exif.capturedAt;
-    if (capturedAt != null &&
-        DateTime.now().difference(capturedAt).abs() >
-            const Duration(days: 30)) {
-      return false;
-    }
-    return true;
-  }
-
-  void _showMissingCameraExifSnackBar(Bilingual tr) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          tr.primary(
-            'រូបភាពពីវិចិត្រសាលមិនមានទិន្នន័យ GPS កាមេរ៉ានៅកម្ពុជាទេ — សូមប្រើកាមេរ៉ាថតផ្ទាល់',
-            'Gallery photo lacks Cambodia camera EXIF GPS — please take a live photo with your phone camera.',
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _pickPhoto(ImageSource source, Bilingual tr) async {
     final vm = _viewModel;
     if (vm == null || !vm.canAddMorePhotos) return;
 
     try {
       if (source == ImageSource.gallery && vm.remainingPhotoSlots > 1) {
-        final results = await pickMultipleSanitizedPhotos(
-          limit: vm.remainingPhotoSlots,
-          maxDimension: 1024,
-          jpegQuality: 78,
-        );
+        final results = widget.onPickMultiplePhotos != null
+            ? await widget.onPickMultiplePhotos!(vm.remainingPhotoSlots)
+            : await pickMultipleSanitizedPhotos(
+                limit: vm.remainingPhotoSlots,
+                maxDimension: 1024,
+                jpegQuality: 78,
+              );
         if (!mounted || results.isEmpty) return;
         final validPaths = <String>[];
         final perPhotoExif = <PhotoExifMetadata?>[];
         var hadUnsupported = false;
-        var hadMissingCameraExif = false;
         for (final item in results) {
           if (item.isValid) {
-            if (!_hasVerifiedCambodiaCameraExif(item.exifMetadata)) {
-              hadMissingCameraExif = true;
-              continue;
-            }
             validPaths.add(item.path);
-            perPhotoExif.add(item.exifMetadata);
+            perPhotoExif.add(
+              item.exifMetadata.isEmpty ? null : item.exifMetadata,
+            );
           } else if (item.unsupportedFormat) {
             hadUnsupported = true;
           }
@@ -270,15 +247,13 @@ class _ReportWizardPageState extends State<ReportWizardPage>
             perPhotoExif: perPhotoExif,
           );
         }
-        if (hadMissingCameraExif) {
-          _showMissingCameraExifSnackBar(tr);
-        } else if (hadUnsupported && mounted) {
+        if (hadUnsupported && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
                 tr.primary(
-                  'រូបភាពខ្លះមានទម្រង់មិនគាំទ្រ (ឧ. HEIC) — សូមជ្រើសរូប JPG ឬ PNG',
-                  'Some photos use an unsupported format (e.g. HEIC) — please choose JPG or PNG.',
+                  'រូបភាពខ្លះមានទម្រង់មិនគាំទ្រ (ឧ. HEIC) — សូមជ្រើសរូប JPG, PNG ឬ WebP',
+                  'Some photos use an unsupported format (e.g. HEIC) — please choose JPG, PNG, or WebP.',
                 ),
               ),
             ),
@@ -287,34 +262,31 @@ class _ReportWizardPageState extends State<ReportWizardPage>
         return;
       }
 
-      final result = await pickSanitizedPhoto(
-        source: source,
-        maxDimension: 1024,
-        jpegQuality: 78,
-      );
+      final result = widget.onPickSinglePhoto != null
+          ? await widget.onPickSinglePhoto!(source)
+          : await pickSanitizedPhoto(
+              source: source,
+              maxDimension: 1024,
+              jpegQuality: 78,
+            );
       if (!mounted || result == null) return;
       if (result.unsupportedFormat || !result.isValid) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               tr.primary(
-                'ទម្រង់រូបភាពនេះ (ឧ. HEIC) មិនគាំទ្រទេ — សូមជ្រើសរូប JPG ឬ PNG',
-                'This photo format (e.g. HEIC) is not supported — please choose JPG or PNG.',
+                'ទម្រង់រូបភាពនេះ (ឧ. HEIC) មិនគាំទ្រទេ — សូមជ្រើសរូប JPG, PNG ឬ WebP',
+                'This photo format (e.g. HEIC) is not supported — please choose JPG, PNG, or WebP.',
               ),
             ),
           ),
         );
         return;
       }
-      if (source == ImageSource.gallery &&
-          !_hasVerifiedCambodiaCameraExif(result.exifMetadata)) {
-        _showMissingCameraExifSnackBar(tr);
-        return;
-      }
       HapticFeedback.selectionClick();
       final added = vm.addLocalPhotoPath(
         result.path,
-        exifMetadata: result.exifMetadata,
+        exifMetadata: result.exifMetadata.isEmpty ? null : result.exifMetadata,
       );
       final hasInCambodiaExif =
           result.exifMetadata.coordinates != null &&
@@ -1313,6 +1285,7 @@ class _ReportWizardPageState extends State<ReportWizardPage>
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       _FrostedCircleButton(
+                        key: const Key('step1-gallery-btn'),
                         icon: Icons.photo_library_outlined,
                         tooltip: tr.primary('វិចិត្រសាល', 'Gallery'),
                         size: 50,
@@ -5087,6 +5060,7 @@ class _AiScanLineState extends State<_AiScanLine>
 
 class _FrostedCircleButton extends StatelessWidget {
   const _FrostedCircleButton({
+    super.key,
     required this.icon,
     required this.tooltip,
     required this.onTap,
