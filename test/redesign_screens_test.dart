@@ -111,6 +111,9 @@ void main() {
       expect(find.byType(AtmosphericTopBackdrop), findsOneWidget);
       expect(find.byType(Scrollbar), findsOneWidget);
       expect(find.byKey(const Key('home-banner-pageview')), findsOneWidget);
+      expect(find.text('មិនទាន់មានរបាយការណ៍កំពុងតាមដានទេ'), findsOneWidget);
+      expect(find.text('Report first issue'), findsNothing);
+      expect(find.text('រាយការណ៍បញ្ហាដំបូង'), findsNothing);
 
       final myReportsEmptyHeight = tester
           .getSize(find.byKey(const Key('home-feed-deck')))

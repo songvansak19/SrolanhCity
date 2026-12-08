@@ -2298,7 +2298,12 @@ class _CitizenCommentsCardState extends State<_CitizenCommentsCard> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (var i = 0; i < visibleComments.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 10),
+                    if (i > 0)
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: AppColors.border,
+                      ),
                     _CitizenCommentTile(
                       comment: visibleComments[i],
                       authorLabel: _authorLabel(
@@ -2531,9 +2536,7 @@ class _CitizenCommentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isOwnHighlight = comment.isCurrentUser || comment.isOriginalReporter;
-    final bubbleColor = comment.isCurrentUser
-        ? AppColors.tealSoft
-        : AppColors.mutedSurface;
+    final isOwnNote = comment.isCurrentUser && !comment.isOriginalReporter;
     final avatarBg = comment.isOriginalReporter
         ? AppColors.tealSoft
         : comment.isCurrentUser
@@ -2553,88 +2556,205 @@ class _CitizenCommentTile extends StatelessWidget {
         comment.supportReasonCategory == null ||
         (comment.text.trim() != comment.supportReasonCategory!.englishLabel &&
             comment.text.trim() != comment.supportReasonCategory!.khmerLabel);
+    final hasActions = (onToggleTranslate != null && showBody) || onDelete != null;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ExcludeSemantics(
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: avatarBg,
-              shape: BoxShape.circle,
-              border: isOwnHighlight
-                  ? Border.all(
-                      color: comment.isOriginalReporter
-                          ? AppColors.teal
-                          : AppColors.saffronInk.withValues(alpha: 0.35),
-                      width: 1.5,
-                    )
-                  : null,
-            ),
-            alignment: Alignment.center,
-            child: comment.isAnonymous
-                ? Icon(Icons.person_outline_rounded, size: 18, color: avatarFg)
-                : Text(
-                    initial,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: avatarFg,
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        isOwnNote ? 10 : 2,
+        10,
+        isOwnNote ? 10 : 2,
+        hasActions ? 2 : 10,
+      ),
+      margin: isOwnNote ? const EdgeInsets.symmetric(vertical: 4) : null,
+      decoration: isOwnNote
+          ? BoxDecoration(
+              color: AppColors.tealSoft.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: AppColors.teal.withValues(alpha: 0.25),
+              ),
+            )
+          : null,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: avatarBg,
+                shape: BoxShape.circle,
+                border: isOwnHighlight
+                    ? Border.all(
+                        color: comment.isOriginalReporter
+                            ? AppColors.teal
+                            : AppColors.saffronInk.withValues(alpha: 0.35),
+                        width: 1.5,
+                      )
+                    : null,
+              ),
+              alignment: Alignment.center,
+              child: comment.isAnonymous
+                  ? Icon(Icons.person_outline_rounded, size: 17, color: avatarFg)
+                  : Text(
+                      initial,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: avatarFg,
+                      ),
                     ),
-                  ),
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Facebook-style rounded speech bubble
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
-                decoration: BoxDecoration(
-                  color: bubbleColor,
-                  borderRadius: BorderRadius.circular(18),
-                  border: comment.isCurrentUser && !comment.isOriginalReporter
-                      ? Border.all(
-                          color: AppColors.teal.withValues(alpha: 0.35),
-                        )
-                      : null,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    MergeSemantics(
-                      child: Column(
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                authorLabel,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.ink,
-                                ),
-                              ),
-                              if (comment.severity != null)
-                                Semantics(
-                                  label: tr.primary(
-                                    'កម្រិតធ្ងន់ធ្ងរ ${comment.severity} ក្នុង 5',
-                                    'Severity ${comment.severity} of 5',
+                          Expanded(
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  authorLabel,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.ink,
                                   ),
-                                  excludeSemantics: true,
-                                  child: Container(
+                                ),
+                                if (comment.severity != null)
+                                  Semantics(
+                                    label: tr.primary(
+                                      'កម្រិតធ្ងន់ធ្ងរ ${comment.severity} ក្នុង 5',
+                                      'Severity ${comment.severity} of 5',
+                                    ),
+                                    excludeSemantics: true,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 1.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(
+                                          color: AppColors.inputBorder,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'S${comment.severity}/5',
+                                        style: AppFonts.displayStyle(
+                                          fontSize: 9.5,
+                                          color: AppColors.muted,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          LiveRelativeTimeText(
+                            timestamp: comment.createdAt,
+                            englishFirst: tr.englishFirst,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.muted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (comment.supportTier != null &&
+                          !comment.isOriginalReporter) ...[
+                        const SizedBox(height: 4),
+                        Builder(
+                          builder: (context) {
+                            final tier = comment.supportTier!;
+                            final isOnSite =
+                                tier ==
+                                SupportVerificationTier.verifiedNearby;
+                            final tagText =
+                                comment.supportReasonCategory != null
+                                ? tier.formatTransparentTag(
+                                    englishFirst: tr.englishFirst,
+                                    areaKhmer: comment.supportAreaKhmer,
+                                    areaEnglish: comment.supportAreaEnglish,
+                                  )
+                                : tier.formatCommentLocationTag(
+                                    englishFirst: tr.englishFirst,
+                                    areaKhmer: comment.supportAreaKhmer,
+                                    areaEnglish: comment.supportAreaEnglish,
+                                  );
+                            final pillBg = isOnSite
+                                ? AppColors.successSoft
+                                : AppColors.saffronSoft;
+                            final pillBorder = isOnSite
+                                ? AppColors.success.withValues(alpha: 0.45)
+                                : AppColors.saffron.withValues(alpha: 0.55);
+                            final pillFg = isOnSite
+                                ? AppColors.tealDark
+                                : AppColors.saffronInk;
+                            return Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                Container(
+                                  key: Key(
+                                    'comment-location-tag-${comment.id}',
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: pillBg,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: pillBorder),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        isOnSite
+                                            ? Icons.verified_rounded
+                                            : Icons.location_searching_rounded,
+                                        size: 11,
+                                        color: pillFg,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          tagText,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: pillFg,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (comment.supportReasonCategory != null)
+                                  Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 1.5,
+                                      horizontal: 7,
+                                      vertical: 2.5,
                                     ),
                                     decoration: BoxDecoration(
                                       color: Colors.white,
@@ -2644,354 +2764,235 @@ class _CitizenCommentTile extends StatelessWidget {
                                       ),
                                     ),
                                     child: Text(
-                                      'S${comment.severity}/5',
-                                      style: AppFonts.displayStyle(
-                                        fontSize: 9.5,
-                                        color: AppColors.muted,
-                                        fontWeight: FontWeight.w700,
+                                      tr.primary(
+                                        comment.supportReasonCategory!.khmerLabel,
+                                        comment
+                                            .supportReasonCategory!
+                                            .englishLabel,
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.ink,
                                       ),
                                     ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                      if (showBody) ...[
+                        const SizedBox(height: 5),
+                        Text(
+                          comment.hasText
+                              ? comment.text.trim()
+                              : tr.primary('គ្មានមតិបន្ថែម', 'No comment'),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            height: 1.45,
+                            color: comment.hasText
+                                ? AppColors.ink
+                                : AppColors.muted,
+                            fontStyle: comment.hasText
+                                ? FontStyle.normal
+                                : FontStyle.italic,
                           ),
-                          if (comment.supportTier != null &&
-                              !comment.isOriginalReporter) ...[
-                            const SizedBox(height: 5),
-                            Builder(
-                              builder: (context) {
-                                final tier = comment.supportTier!;
-                                final isOnSite =
-                                    tier ==
-                                    SupportVerificationTier.verifiedNearby;
-                                final tagText =
-                                    comment.supportReasonCategory != null
-                                    ? tier.formatTransparentTag(
-                                        englishFirst: tr.englishFirst,
-                                        areaKhmer: comment.supportAreaKhmer,
-                                        areaEnglish: comment.supportAreaEnglish,
-                                      )
-                                    : tier.formatCommentLocationTag(
-                                        englishFirst: tr.englishFirst,
-                                        areaKhmer: comment.supportAreaKhmer,
-                                        areaEnglish: comment.supportAreaEnglish,
-                                      );
-                                final pillBg = isOnSite
-                                    ? AppColors.successSoft
-                                    : AppColors.saffronSoft;
-                                final pillBorder = isOnSite
-                                    ? AppColors.success.withValues(alpha: 0.45)
-                                    : AppColors.saffron.withValues(alpha: 0.55);
-                                final pillFg = isOnSite
-                                    ? AppColors.tealDark
-                                    : AppColors.saffronInk;
-                                return Wrap(
-                                  spacing: 6,
-                                  runSpacing: 4,
-                                  children: [
-                                    Container(
-                                      key: Key(
-                                        'comment-location-tag-${comment.id}',
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2.5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: pillBg,
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                        border: Border.all(color: pillBorder),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            isOnSite
-                                                ? Icons.verified_rounded
-                                                : Icons
-                                                      .location_searching_rounded,
-                                            size: 11,
-                                            color: pillFg,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Flexible(
-                                            child: Text(
-                                              tagText,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: pillFg,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    if (comment.supportReasonCategory != null)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 7,
-                                          vertical: 2.5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius: BorderRadius.circular(
-                                            999,
-                                          ),
-                                          border: Border.all(
-                                            color: AppColors.inputBorder,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          tr.primary(
-                                            comment
-                                                .supportReasonCategory!
-                                                .khmerLabel,
-                                            comment
-                                                .supportReasonCategory!
-                                                .englishLabel,
-                                          ),
-                                          style: const TextStyle(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.ink,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                );
-                              },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (translatedText != null) ...[
+                  const SizedBox(height: 6),
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Container(
+                      key: Key('translated-comment-${comment.id}'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.paper,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.teal.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            CommentTranslationService.detectTargetLanguage(
+                                      comment.text,
+                                      appEnglishFirst: tr.englishFirst,
+                                    ) ==
+                                    'km'
+                                ? tr.primary(
+                                    'បកប្រែជាភាសាខ្មែរ',
+                                    'Translated to Khmer',
+                                  )
+                                : tr.primary(
+                                    'បកប្រែជាភាសាអង់គ្លេស',
+                                    'Translated to English',
+                                  ),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.tealDark,
                             ),
-                          ],
-                          if (showBody) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              comment.hasText
-                                  ? comment.text.trim()
-                                  : tr.primary('គ្មានមតិបន្ថែម', 'No comment'),
-                              style: TextStyle(
-                                fontSize: 13,
-                                height: 1.42,
-                                color: comment.hasText
-                                    ? AppColors.ink
-                                    : AppColors.muted,
-                                fontStyle: comment.hasText
-                                    ? FontStyle.normal
-                                    : FontStyle.italic,
-                              ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            translatedText!,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              height: 1.42,
+                              color: AppColors.ink,
                             ),
-                          ],
+                          ),
                         ],
                       ),
                     ),
-                    if (translatedText != null) ...[
-                      const SizedBox(height: 6),
-                      Semantics(
-                        container: true,
-                        liveRegion: true,
-                        child: Container(
-                          key: Key('translated-comment-${comment.id}'),
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.paper,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: AppColors.teal.withValues(alpha: 0.35),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                CommentTranslationService.detectTargetLanguage(
-                                          comment.text,
-                                          appEnglishFirst: tr.englishFirst,
-                                        ) ==
-                                        'km'
-                                    ? tr.primary(
-                                        'បកប្រែជាភាសាខ្មែរ',
-                                        'Translated to Khmer',
-                                      )
-                                    : tr.primary(
-                                        'បកប្រែជាភាសាអង់គ្លេស',
-                                        'Translated to English',
-                                      ),
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.tealDark,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                translatedText!,
-                                style: const TextStyle(
-                                  fontSize: 12.8,
-                                  height: 1.42,
-                                  color: AppColors.ink,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (translationError != null) ...[
-                      const SizedBox(height: 4),
-                      Semantics(
-                        container: true,
-                        liveRegion: true,
-                        child: Text(
-                          translationError!,
-                          key: Key('translate-error-${comment.id}'),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.muted,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              // Facebook-style compact metadata & action row beneath bubble
-              Padding(
-                padding: const EdgeInsets.only(left: 10, top: 2),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 0,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    LiveRelativeTimeText(
-                      timestamp: comment.createdAt,
-                      englishFirst: tr.englishFirst,
+                  ),
+                ],
+                if (translationError != null) ...[
+                  const SizedBox(height: 4),
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Text(
+                      translationError!,
+                      key: Key('translate-error-${comment.id}'),
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 11,
                         color: AppColors.muted,
-                        fontWeight: FontWeight.w600,
+                        fontStyle: FontStyle.italic,
                       ),
                     ),
-                    if (onToggleTranslate != null && showBody)
-                      Builder(
-                        builder: (context) {
-                          final targetLang =
-                              CommentTranslationService.detectTargetLanguage(
-                                comment.text,
-                                appEnglishFirst: tr.englishFirst,
-                              );
-                          final isShowing = translatedText != null;
-                          final translateLabel = isTranslating
-                              ? tr.primary('កំពុងបកប្រែ...', 'Translating...')
-                              : isShowing
-                              ? tr.primary('លាក់ការបកប្រែ', 'See original')
-                              : targetLang == 'km'
-                              ? tr.primary('បកប្រែជាខ្មែរ', 'Translate')
-                              : tr.primary('បកប្រែជាអង់គ្លេស', 'Translate');
-                          return Semantics(
-                            button: true,
-                            enabled: !isTranslating,
-                            expanded: isShowing,
-                            excludeSemantics: true,
-                            label: translateLabel,
-                            child: InkWell(
-                              key: Key('translate-comment-${comment.id}'),
-                              onTap: isTranslating ? null : onToggleTranslate,
-                              borderRadius: BorderRadius.circular(8),
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minWidth: 48,
-                                  minHeight: 48,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
+                  ),
+                ],
+                if (hasActions)
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 0,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (onToggleTranslate != null && showBody)
+                        Builder(
+                          builder: (context) {
+                            final targetLang =
+                                CommentTranslationService.detectTargetLanguage(
+                                  comment.text,
+                                  appEnglishFirst: tr.englishFirst,
+                                );
+                            final isShowing = translatedText != null;
+                            final translateLabel = isTranslating
+                                ? tr.primary('កំពុងបកប្រែ...', 'Translating...')
+                                : isShowing
+                                ? tr.primary('លាក់ការបកប្រែ', 'See original')
+                                : targetLang == 'km'
+                                ? tr.primary('បកប្រែជាខ្មែរ', 'Translate')
+                                : tr.primary('បកប្រែជាអង់គ្លេស', 'Translate');
+                            return Semantics(
+                              button: true,
+                              enabled: !isTranslating,
+                              expanded: isShowing,
+                              excludeSemantics: true,
+                              label: translateLabel,
+                              child: InkWell(
+                                key: Key('translate-comment-${comment.id}'),
+                                onTap: isTranslating ? null : onToggleTranslate,
+                                borderRadius: BorderRadius.circular(8),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (isTranslating)
-                                        const SizedBox(
-                                          width: 12,
-                                          height: 12,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 1.8,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (isTranslating)
+                                          const SizedBox(
+                                            width: 12,
+                                            height: 12,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 1.8,
+                                              color: AppColors.tealDark,
+                                            ),
+                                          )
+                                        else
+                                          const Icon(
+                                            Icons.translate_rounded,
+                                            size: 13,
                                             color: AppColors.tealDark,
                                           ),
-                                        )
-                                      else
-                                        const Icon(
-                                          Icons.translate_rounded,
-                                          size: 13,
-                                          color: AppColors.tealDark,
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          translateLabel,
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.tealDark,
+                                          ),
                                         ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        translateLabel,
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.tealDark,
-                                        ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
-                    if (onDelete != null)
-                      Semantics(
-                        button: true,
-                        excludeSemantics: true,
-                        label: tr.primary('លុបមតិ', 'Delete note'),
-                        child: InkWell(
-                          key: Key('delete-comment-${comment.id}'),
-                          onTap: onDelete,
-                          borderRadius: BorderRadius.circular(8),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
+                            );
+                          },
+                        ),
+                      if (onDelete != null)
+                        Semantics(
+                          button: true,
+                          excludeSemantics: true,
+                          label: tr.primary('លុបមតិ', 'Delete note'),
+                          child: InkWell(
+                            key: Key('delete-comment-${comment.id}'),
+                            onTap: onDelete,
+                            borderRadius: BorderRadius.circular(8),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    tr.primary('លុប', 'Delete'),
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.danger,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      tr.primary('លុប', 'Delete'),
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.danger,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+                    ],
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

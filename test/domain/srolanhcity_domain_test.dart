@@ -1140,7 +1140,7 @@ void main() {
           .effectiveComments
           .length;
 
-      // Persist remoteProvince tier, area, reason, and tagged CitizenComment
+      // Persist remoteProvince tier & area without auto-posting a CitizenComment
       final supported = repo.supportReport(
         '#SC-20519',
         tier: SupportVerificationTier.remoteProvince,
@@ -1157,12 +1157,7 @@ void main() {
         equals(SupportVerificationTier.remoteProvince),
       );
       expect(supported.userSupportAreaEnglish, equals('Siem Reap'));
-      expect(supported.effectiveComments.length, equals(initialComments + 1));
-      expect(supported.effectiveComments.last.isRemoteSupport, isTrue);
-      expect(
-        supported.effectiveComments.last.supportAreaEnglish,
-        equals('Siem Reap'),
-      );
+      expect(supported.effectiveComments.length, equals(initialComments));
       expect(repo.supportsUsedInLast24Hours(now: now), equals(1));
       expect(repo.remoteProvinceSupportsUsedInLast24Hours(now: now), equals(1));
 
@@ -1173,9 +1168,9 @@ void main() {
       );
       expect(restored.userSupportAreaEnglish, equals('Siem Reap'));
       expect(restored.userSupportDistanceMeters, equals(230000));
-      expect(restored.effectiveComments.last.isRemoteSupport, isTrue);
+      expect(restored.effectiveComments.length, equals(initialComments));
 
-      // Undo refunds both total & remote-province slots and removes remote comment
+      // Undo refunds both total & remote-province slots
       final undone = repo.undoSupportReport('#SC-20519');
       expect(undone?.userSupportTier, isNull);
       expect(undone?.userSupportAreaEnglish, isNull);

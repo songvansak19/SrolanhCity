@@ -2243,33 +2243,6 @@ class ReportRepository extends ChangeNotifier {
                     : reasonCategory.khmerLabel))
         : (trimmedNote.isNotEmpty ? trimmedNote : null);
 
-    var nextComments = existing.citizenComments;
-    if (tier != null && tier.isRemote) {
-      final commentText = trimmedNote.isNotEmpty
-          ? trimmedNote
-          : (reasonCategory != null
-                ? (_settings.englishFirst
-                      ? reasonCategory.englishLabel
-                      : reasonCategory.khmerLabel)
-                : '');
-      final supportComment = CitizenComment(
-        id: 'c-support-${eventTime.microsecondsSinceEpoch}',
-        text: commentText,
-        createdAt: eventTime,
-        isOriginalReporter: false,
-        isCurrentUser: true,
-        isAnonymous: _settings.anonymousByDefault,
-        authorName: _resolveCommentAuthorName(
-          isAnonymous: _settings.anonymousByDefault,
-        ),
-        supportTier: tier,
-        supportAreaKhmer: supportAreaKhmer,
-        supportAreaEnglish: supportAreaEnglish,
-        supportReasonCategory: reasonCategory,
-      );
-      nextComments = [...existing.effectiveComments, supportComment];
-    }
-
     final updated = existing.copyWith(
       affectedCitizens: existing.affectedCitizens + 1,
       isMine: true,
@@ -2279,7 +2252,6 @@ class ReportRepository extends ChangeNotifier {
       userSupportAreaKhmer: supportAreaKhmer,
       userSupportAreaEnglish: supportAreaEnglish,
       userSupportReason: formattedReason,
-      citizenComments: nextComments,
     );
     _reports[index] = updated;
     _supportVoteTimestamps.add(eventTime);

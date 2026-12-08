@@ -4212,6 +4212,37 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'Remote Affects me too support does not auto-post a comment to Citizen comments',
+    (tester) async {
+      final repo = ReportRepository(
+        initialSettings: const AppSettings(englishFirst: true),
+      );
+      final beforeCount = repo.findById('#SC-20519')!.effectiveComments.length;
+
+      final updated = repo.supportReport(
+        '#SC-20519',
+        tier: SupportVerificationTier.remoteDistrict,
+        distanceMeters: 2500,
+        supportAreaKhmer: 'ខណ្ឌទួលគោក',
+        supportAreaEnglish: 'Khan Toul Kork',
+        reasonCategory: SupportReasonCategory.dailyCommute,
+        reasonNote: 'I pass this road every morning',
+      );
+      expect(updated, isNotNull);
+      expect(updated!.joinedByCurrentUser, isTrue);
+      expect(
+        updated.userSupportTier,
+        equals(SupportVerificationTier.remoteDistrict),
+      );
+      expect(updated.effectiveComments.length, equals(beforeCount));
+      expect(
+        updated.effectiveComments.any((c) => c.id.startsWith('c-support-')),
+        isFalse,
+      );
+    },
+  );
 }
 
 class _FakeLocationService extends LocationService {

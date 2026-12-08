@@ -743,26 +743,6 @@ class _HomePageState extends State<HomePage>
                 fontSize: 13,
               ),
             ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: widget.onReport,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                foregroundColor: AppColors.teal,
-                side: const BorderSide(color: AppColors.teal),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-              icon: const Icon(Icons.add_a_photo_outlined, size: 16),
-              label: Text(
-                tr.primary('រាយការណ៍បញ្ហាដំបូង', 'Report first issue'),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12.5,
-                ),
-              ),
-            ),
           ],
         ),
       );
