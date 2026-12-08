@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import html
 import re
@@ -23,7 +24,13 @@ from app.core.auth import (
     get_current_user_optional,
     hash_refresh_token,
 )
+from app.core.exif import strip_jpeg_metadata
 from app.core.logging import security_event
+from app.core.media import (
+    MediaInvalidError,
+    MediaPayloadTooLargeError,
+    decode_base64_image,
+)
 from app.core.passwords import hash_password, verify_password, verify_totp
 from app.db.models.agency import Agency, Province
 from app.db.models.user import RefreshToken, User
@@ -129,6 +136,7 @@ class PhoneOtpVerifyRequest(_PhoneNumberRequest):
     khmer_name: str = "ពលរដ្ឋ"
     english_name: str = "Citizen"
     home_province_code: str | None = None
+    avatar_url: str | None = Field(default=None, max_length=1_500_000)
 
 
 class CitizenRegisterRequest(BaseModel):
@@ -141,6 +149,7 @@ class CitizenRegisterRequest(BaseModel):
     home_province_code: str | None = Field(default=None, max_length=40)
     khmer_home_area: str = Field(default="", max_length=200)
     english_home_area: str = Field(default="", max_length=200)
+    avatar_url: str | None = Field(default=None, max_length=1_500_000)
 
     @field_validator("identifier")
     @classmethod
@@ -169,6 +178,7 @@ class GoogleAuthRequest(BaseModel):
     id_token: str | None = Field(default=None, max_length=8192)
     access_token: str | None = Field(default=None, max_length=4096)
     home_province_code: str | None = Field(default=None, max_length=40)
+    avatar_url: str | None = Field(default=None, max_length=1_500_000)
 
 
 class GoogleTicketExchangeRequest(BaseModel):
@@ -207,6 +217,7 @@ class TokenResponse(BaseModel):
     home_province_code: str | None = None
     khmer_home_area: str = ""
     english_home_area: str = ""
+    avatar_url: str | None = None
     agency_code: str | None = None
 
 
@@ -222,6 +233,7 @@ class UserProfileResponse(BaseModel):
     home_province_code: str | None = None
     khmer_home_area: str = ""
     english_home_area: str = ""
+    avatar_url: str | None = None
     agency_code: str | None = None
 
 
@@ -230,10 +242,14 @@ class UpdateProfileRequest(BaseModel):
 
     khmer_name: str | None = Field(default=None, max_length=120)
     english_name: str | None = Field(default=None, max_length=120)
+    phone_number: str | None = Field(default=None, max_length=32)
     home_province_code: str | None = Field(default=None, max_length=40)
     khmer_home_area: str | None = Field(default=None, max_length=200)
     english_home_area: str | None = Field(default=None, max_length=200)
+    avatar_url: str | None = Field(default=None, max_length=1_500_000)
     clear_home_province: bool = False
+    clear_avatar: bool = False
+    clear_phone: bool = False
 
 
 async def ensure_user_exists(db: AsyncSession, user_id: str | None) -> None:
@@ -280,6 +296,44 @@ async def _issue_refresh_token(
     return raw_token, row
 
 
+def _sanitize_avatar_url(raw: str | None) -> str | None:
+    """Validate an avatar URL (`https://`) or base64 `data:image/*` URI and strip JPEG EXIF."""
+    if raw is None:
+        return None
+    trimmed = raw.strip()
+    if not trimmed:
+        return None
+    if trimmed.startswith("https://"):
+        if len(trimmed) > 2048 or any(ch.isspace() for ch in trimmed):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Avatar https:// URL is invalid or too long.",
+            )
+        return trimmed
+    if trimmed.startswith("data:image/") and ";base64," in trimmed:
+        _prefix, b64_part = trimmed.split(";base64,", 1)
+        try:
+            raw_bytes, detected_mime = decode_base64_image(b64_part, max_bytes=1024 * 1024)
+        except MediaPayloadTooLargeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail=str(exc),
+            ) from exc
+        except MediaInvalidError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+        if detected_mime == "image/jpeg":
+            raw_bytes = strip_jpeg_metadata(raw_bytes)
+        encoded = base64.b64encode(raw_bytes).decode("ascii")
+        return f"data:{detected_mime};base64,{encoded}"
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Avatar must be an https:// URL or a valid data:image base64 URI.",
+    )
+
+
 def _build_token_response(
     user: User,
     *,
@@ -300,6 +354,7 @@ def _build_token_response(
         home_province_code=user.home_province_code,
         khmer_home_area=user.khmer_home_area or "",
         english_home_area=user.english_home_area or "",
+        avatar_url=user.avatar_url,
         agency_code=agency_code,
     )
 
@@ -422,6 +477,7 @@ async def register_citizen(
     )
     email, phone_hash, masked_phone = parse_citizen_identifier(payload.identifier)
     province_code = await _validate_province_code(db, payload.home_province_code)
+    sanitized_avatar = _sanitize_avatar_url(payload.avatar_url)
 
     khmer_name = payload.khmer_name.strip() or "ពលរដ្ឋ"
     english_name = payload.english_name.strip() or "Citizen"
@@ -454,6 +510,8 @@ async def register_citizen(
             existing.khmer_home_area = payload.khmer_home_area.strip()
         if payload.english_home_area.strip():
             existing.english_home_area = payload.english_home_area.strip()
+        if sanitized_avatar is not None:
+            existing.avatar_url = sanitized_avatar
         user = existing
     elif current_user is not None and current_user.role == UserRole.GUEST:
         guest_user = await db.scalar(sa.select(User).where(User.id == current_user.sub))
@@ -477,6 +535,8 @@ async def register_citizen(
                 guest_user.khmer_home_area = payload.khmer_home_area.strip()
             if payload.english_home_area.strip():
                 guest_user.english_home_area = payload.english_home_area.strip()
+            if sanitized_avatar is not None:
+                guest_user.avatar_url = sanitized_avatar
             user = guest_user
         else:
             user = User(
@@ -491,6 +551,7 @@ async def register_citizen(
                 home_province_code=province_code,
                 khmer_home_area=payload.khmer_home_area.strip(),
                 english_home_area=payload.english_home_area.strip(),
+                avatar_url=sanitized_avatar,
             )
             db.add(user)
     else:
@@ -506,6 +567,7 @@ async def register_citizen(
             home_province_code=province_code,
             khmer_home_area=payload.khmer_home_area.strip(),
             english_home_area=payload.english_home_area.strip(),
+            avatar_url=sanitized_avatar,
         )
         db.add(user)
 
@@ -681,6 +743,7 @@ async def verify_phone_otp(
     phone_hash = hashlib.sha256(normalized_phone.encode("utf-8")).hexdigest()
     masked_phone = format_masked_phone(normalized_phone)
     province_code = await _validate_province_code(db, payload.home_province_code)
+    sanitized_avatar = _sanitize_avatar_url(payload.avatar_url)
 
     existing_user = await db.scalar(sa.select(User).where(User.phone_hash == phone_hash))
     if existing_user is not None:
@@ -697,6 +760,8 @@ async def verify_phone_otp(
         existing_user.masked_phone = masked_phone
         if province_code is not None:
             existing_user.home_province_code = province_code
+        if sanitized_avatar is not None and not existing_user.avatar_url:
+            existing_user.avatar_url = sanitized_avatar
         user = existing_user
         user_id = existing_user.id
     elif current_user is not None and current_user.role == UserRole.GUEST:
@@ -709,6 +774,8 @@ async def verify_phone_otp(
             guest_user.masked_phone = masked_phone
             if province_code is not None:
                 guest_user.home_province_code = province_code
+            if sanitized_avatar is not None:
+                guest_user.avatar_url = sanitized_avatar
             user = guest_user
             user_id = guest_user.id
         else:
@@ -721,6 +788,7 @@ async def verify_phone_otp(
                 phone_hash=phone_hash,
                 masked_phone=masked_phone,
                 home_province_code=province_code,
+                avatar_url=sanitized_avatar,
             )
             db.add(user)
     else:
@@ -733,6 +801,7 @@ async def verify_phone_otp(
             phone_hash=phone_hash,
             masked_phone=masked_phone,
             home_province_code=province_code,
+            avatar_url=sanitized_avatar,
         )
         db.add(user)
 
@@ -764,9 +833,11 @@ async def _upsert_google_user(
     identity: GoogleIdentity,
     guest_user_id: str | None,
     home_province_code: str | None = None,
+    guest_avatar_url: str | None = None,
     ttl_days: int = 30,
 ) -> TokenResponse:
     province_code = await _validate_province_code(db, home_province_code)
+    initial_avatar = _sanitize_avatar_url(guest_avatar_url) or identity.picture
     display_name = (identity.name or "").strip()
     if not display_name and identity.email:
         display_name = identity.email.split("@", 1)[0]
@@ -795,6 +866,8 @@ async def _upsert_google_user(
                 email_match.english_name = english_name
             if email_match.khmer_name in {"", "ភ្ញៀវ"}:
                 email_match.khmer_name = khmer_name
+            if not email_match.avatar_url and initial_avatar:
+                email_match.avatar_url = initial_avatar
             user = email_match
 
     if user is None and guest_user_id:
@@ -814,6 +887,8 @@ async def _upsert_google_user(
                 guest_user.khmer_name = khmer_name
             if province_code is not None and guest_user.home_province_code is None:
                 guest_user.home_province_code = province_code
+            if not guest_user.avatar_url and initial_avatar:
+                guest_user.avatar_url = initial_avatar
             user = guest_user
 
     if user is None:
@@ -825,6 +900,7 @@ async def _upsert_google_user(
             email=identity.email,
             google_sub=identity.sub,
             home_province_code=province_code,
+            avatar_url=initial_avatar,
         )
         db.add(user)
     elif not user.is_active:
@@ -832,6 +908,8 @@ async def _upsert_google_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User account is inactive.",
         )
+    elif not user.avatar_url and initial_avatar:
+        user.avatar_url = initial_avatar
 
     agency_code: str | None = None
     if user.agency_id:
@@ -899,6 +977,7 @@ async def login_with_google(
         identity=identity,
         guest_user_id=guest_id,
         home_province_code=payload.home_province_code,
+        guest_avatar_url=payload.avatar_url,
         ttl_days=settings.jwt_refresh_token_expire_days,
     )
 
@@ -1294,6 +1373,7 @@ async def read_current_profile(
         home_province_code=user.home_province_code,
         khmer_home_area=user.khmer_home_area or "",
         english_home_area=user.english_home_area or "",
+        avatar_url=user.avatar_url,
         agency_code=agency_code,
     )
 
@@ -1304,13 +1384,34 @@ async def update_current_profile(
     current_user: CurrentUser,
     db: DbSession,
 ) -> UserProfileResponse:
-    """Update the authenticated user's profile names and home area."""
+    """Update the authenticated user's profile names, phone, home area, and avatar."""
+    sanitized_avatar: str | None = None
+    if not payload.clear_avatar and payload.avatar_url is not None:
+        sanitized_avatar = _sanitize_avatar_url(payload.avatar_url)
+
+    normalized_phone: str | None = None
+    if not payload.clear_phone and payload.phone_number is not None:
+        raw_phone = payload.phone_number.strip()
+        if raw_phone and "*" not in raw_phone:
+            try:
+                normalized_phone = normalize_phone_number(raw_phone)
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=str(exc),
+                ) from exc
+
     if getattr(db, "is_stub", False):
         return UserProfileResponse(
             user_id=current_user.sub,
             role=current_user.role,
             khmer_name=(payload.khmer_name or current_user.khmer_name).strip() or "ភ្ញៀវ",
             english_name=(payload.english_name or current_user.english_name).strip() or "Guest",
+            masked_phone=(
+                None
+                if payload.clear_phone
+                else (format_masked_phone(normalized_phone) if normalized_phone else None)
+            ),
             home_province_code=(
                 None
                 if payload.clear_home_province
@@ -1318,6 +1419,7 @@ async def update_current_profile(
             ),
             khmer_home_area=(payload.khmer_home_area or "").strip(),
             english_home_area=(payload.english_home_area or "").strip(),
+            avatar_url=None if payload.clear_avatar else sanitized_avatar,
             agency_code=current_user.agency_code,
         )
 
@@ -1330,6 +1432,22 @@ async def update_current_profile(
         user.khmer_name = payload.khmer_name.strip()
     if payload.english_name is not None and payload.english_name.strip():
         user.english_name = payload.english_name.strip()
+    if payload.clear_phone:
+        if user.email is not None or user.google_sub is not None:
+            user.phone_hash = None
+            user.masked_phone = None
+    elif normalized_phone is not None:
+        new_hash = hashlib.sha256(normalized_phone.encode("utf-8")).hexdigest()
+        conflict = await db.scalar(
+            sa.select(User.id).where(User.phone_hash == new_hash, User.id != user.id)
+        )
+        if conflict is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This phone number is already linked to another account.",
+            )
+        user.phone_hash = new_hash
+        user.masked_phone = format_masked_phone(normalized_phone)
     if payload.clear_home_province:
         user.home_province_code = None
     elif payload.home_province_code is not None:
@@ -1338,6 +1456,10 @@ async def update_current_profile(
         user.khmer_home_area = payload.khmer_home_area.strip()
     if payload.english_home_area is not None:
         user.english_home_area = payload.english_home_area.strip()
+    if payload.clear_avatar:
+        user.avatar_url = None
+    elif sanitized_avatar is not None:
+        user.avatar_url = sanitized_avatar
 
     await db.commit()
     return UserProfileResponse(
@@ -1350,5 +1472,6 @@ async def update_current_profile(
         home_province_code=user.home_province_code,
         khmer_home_area=user.khmer_home_area or "",
         english_home_area=user.english_home_area or "",
+        avatar_url=user.avatar_url,
         agency_code=current_user.agency_code,
     )

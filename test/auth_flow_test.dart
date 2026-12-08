@@ -541,5 +541,224 @@ void main() {
         expect(repo.authRole, UserRole.guest);
       },
     );
+
+    test(
+      'Profile picture syncs on updateProfile, clears on signOut, and restores on sign back in',
+      () async {
+        const avatarDataUri =
+            'data:image/png;base64,'
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+        String? serverAvatarUrl;
+        String? patchedAvatarUrl;
+
+        final mockHttp = MockClient((request) async {
+          if (request.method == 'POST' &&
+              request.url.path == '/api/v1/auth/login') {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'access_token': 'citizen-jwt-1',
+                'refresh_token': 'citizen-rt-1',
+                'role': 'citizen',
+                'user_id': 'u-avatar-1',
+                'khmer_name': 'Sokha',
+                'english_name': 'Sokha',
+                'email': 'sokha@example.com',
+                'avatar_url': serverAvatarUrl,
+              }),
+              200,
+              headers: jsonHeaders,
+            );
+          }
+          if (request.method == 'PATCH' &&
+              request.url.path == '/api/v1/auth/profile') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            patchedAvatarUrl = body['avatar_url'] as String?;
+            if (body['clear_avatar'] == true) {
+              serverAvatarUrl = null;
+            } else if (patchedAvatarUrl != null) {
+              serverAvatarUrl = patchedAvatarUrl;
+            }
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'user_id': 'u-avatar-1',
+                'role': 'citizen',
+                'khmer_name': 'Sokha',
+                'english_name': 'Sokha',
+                'email': 'sokha@example.com',
+                'avatar_url': serverAvatarUrl,
+              }),
+              200,
+              headers: jsonHeaders,
+            );
+          }
+          if (request.url.path == '/api/v1/auth/logout') {
+            return http.Response(
+              '{"status":"logged_out"}',
+              200,
+              headers: jsonHeaders,
+            );
+          }
+          return http.Response(
+            '{"items":[],"markers":[]}',
+            200,
+            headers: jsonHeaders,
+          );
+        });
+
+        final storage = _MemoryStorage();
+        final repo = ReportRepository(
+          storage: storage,
+          apiService: CivicBackendApiService(
+            baseUrl: 'https://api.srolanhcity.test',
+            httpClient: mockHttp,
+          ),
+        );
+        addTearDown(repo.dispose);
+
+        final firstLogin = await repo.signInWithPassword(
+          identifier: 'sokha@example.com',
+          password: 'Password!2026',
+        );
+        expect(firstLogin.success, isTrue);
+        expect(repo.profile.avatarPhotoPath, isNull);
+
+        // User picks a profile picture
+        repo.updateProfile(
+          repo.profile.copyWith(avatarPhotoPath: avatarDataUri),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        expect(patchedAvatarUrl, avatarDataUri);
+        expect(serverAvatarUrl, avatarDataUri);
+
+        // User signs out -> guest profile has no avatar
+        await repo.signOut();
+        expect(repo.isSignedIn, isFalse);
+        expect(repo.profile.avatarPhotoPath, isNull);
+
+        // User logs back in -> avatar is restored from backend TokenResponse
+        final secondLogin = await repo.signInWithPassword(
+          identifier: 'sokha@example.com',
+          password: 'Password!2026',
+        );
+        expect(secondLogin.success, isTrue);
+        expect(repo.profile.avatarPhotoPath, avatarDataUri);
+      },
+    );
+
+    test(
+      'Phone + Password signup/re-login restores avatar and phone without double-masking',
+      () async {
+        const avatarDataUri =
+            'data:image/png;base64,'
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+        String? serverAvatarUrl;
+        String? storedMaskedPhone = '***8999';
+
+        final mockHttp = MockClient((request) async {
+          if (request.method == 'POST' &&
+              request.url.path == '/api/v1/auth/register') {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'access_token': 'phone-jwt-1',
+                'refresh_token': 'phone-rt-1',
+                'role': 'citizen',
+                'user_id': 'u-phone-1',
+                'khmer_name': 'Dara',
+                'english_name': 'Dara',
+                'masked_phone': storedMaskedPhone,
+                'avatar_url': serverAvatarUrl,
+              }),
+              201,
+              headers: jsonHeaders,
+            );
+          }
+          if (request.method == 'PATCH' &&
+              request.url.path == '/api/v1/auth/profile') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            if (body['avatar_url'] is String) {
+              serverAvatarUrl = body['avatar_url'] as String;
+            }
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'user_id': 'u-phone-1',
+                'role': 'citizen',
+                'khmer_name': 'Dara',
+                'english_name': 'Dara',
+                'masked_phone': storedMaskedPhone,
+                'avatar_url': serverAvatarUrl,
+              }),
+              200,
+              headers: jsonHeaders,
+            );
+          }
+          if (request.method == 'POST' &&
+              request.url.path == '/api/v1/auth/login') {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'access_token': 'phone-jwt-2',
+                'refresh_token': 'phone-rt-2',
+                'role': 'citizen',
+                'user_id': 'u-phone-1',
+                'khmer_name': 'Dara',
+                'english_name': 'Dara',
+                'masked_phone': storedMaskedPhone,
+                'avatar_url': serverAvatarUrl,
+              }),
+              200,
+              headers: jsonHeaders,
+            );
+          }
+          if (request.url.path == '/api/v1/auth/logout') {
+            return http.Response(
+              '{"status":"logged_out"}',
+              200,
+              headers: jsonHeaders,
+            );
+          }
+          return http.Response(
+            '{"items":[],"markers":[]}',
+            200,
+            headers: jsonHeaders,
+          );
+        });
+
+        final repo = ReportRepository(
+          apiService: CivicBackendApiService(
+            baseUrl: 'https://api.srolanhcity.test',
+            httpClient: mockHttp,
+          ),
+        );
+        addTearDown(repo.dispose);
+
+        final signUp = await repo.signUpWithPassword(
+          identifier: '012 888 999',
+          password: 'PhonePass!2026',
+          displayName: 'Dara',
+        );
+        expect(signUp.success, isTrue);
+        expect(repo.profile.phoneNumber, '012 888 999');
+
+        repo.updateProfile(
+          repo.profile.copyWith(avatarPhotoPath: avatarDataUri),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        await repo.signOut();
+        expect(repo.isSignedIn, isFalse);
+        expect(repo.profile.avatarPhotoPath, isNull);
+
+        final relogin = await repo.signInWithPassword(
+          identifier: '+855 12 888 999',
+          password: 'PhonePass!2026',
+        );
+        expect(relogin.success, isTrue);
+        expect(repo.profile.avatarPhotoPath, avatarDataUri);
+        expect(repo.profile.phoneNumber, '+855 12 888 999');
+
+        // Verify maskedPhone never double-masks server-returned "***8999"
+        const serverOnlyProfile = UserProfile(phoneNumber: '***8999');
+        expect(serverOnlyProfile.maskedPhone, '***8999');
+      },
+    );
   });
 }

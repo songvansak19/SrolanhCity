@@ -426,7 +426,7 @@ class UserProfile {
   String get maskedPhone {
     final trimmed = phoneNumber.trim();
     if (trimmed.isEmpty) return '';
-    if (trimmed.length <= 6) return trimmed;
+    if (trimmed.contains('*') || trimmed.length <= 6) return trimmed;
     final prefix = trimmed.startsWith('+')
         ? trimmed.substring(0, trimmed.length >= 4 ? 4 : 2)
         : trimmed.substring(0, 3);

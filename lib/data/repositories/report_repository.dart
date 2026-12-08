@@ -124,6 +124,7 @@ class ReportRepository extends ChangeNotifier {
   final List<_PendingComment> _pendingComments = <_PendingComment>[];
   final Map<String, Map<String, String>> _localDemoAccounts =
       <String, Map<String, String>>{};
+  final Map<String, String> _savedAvatarsByAccount = <String, String>{};
   GpsCheckpoint? _lastVerifiedGpsCheckpoint;
   String? _authAccessToken;
   String? _authRefreshToken;
@@ -535,6 +536,17 @@ class ReportRepository extends ChangeNotifier {
       });
     }
 
+    final rawSavedAvatars = data['savedAvatarsByAccount'];
+    if (rawSavedAvatars is Map<String, dynamic>) {
+      _savedAvatarsByAccount.clear();
+      rawSavedAvatars.forEach((key, value) {
+        final strVal = value?.toString().trim() ?? '';
+        if (key.trim().isNotEmpty && strVal.isNotEmpty) {
+          _savedAvatarsByAccount[key.trim()] = strVal;
+        }
+      });
+    }
+
     if (_authAccessToken != null && _authAccessToken!.isNotEmpty) {
       apiService.setAccessToken(_authAccessToken);
     }
@@ -593,6 +605,8 @@ class ReportRepository extends ChangeNotifier {
         if (_authAgencyCode != null) 'authAgencyCode': _authAgencyCode,
         if (_localDemoAccounts.isNotEmpty)
           'localDemoAccounts': _localDemoAccounts,
+        if (_savedAvatarsByAccount.isNotEmpty)
+          'savedAvatarsByAccount': _savedAvatarsByAccount,
         if (_pendingComments.isNotEmpty)
           'pendingComments': _pendingComments.map((c) => c.toJson()).toList(),
       }),
@@ -620,8 +634,68 @@ class ReportRepository extends ChangeNotifier {
     ipCountryCode: ipCountryCode,
   );
 
+  List<String> _accountAvatarKeys({
+    String? userId,
+    String? email,
+    String? phone,
+  }) {
+    final keys = <String>[];
+    final uid = (userId ?? _authUserId)?.trim();
+    if (uid != null && uid.isNotEmpty) keys.add(uid);
+    final mail = (email ?? _profile.email).trim().toLowerCase();
+    if (mail.isNotEmpty) keys.add(mail);
+    final ph = (phone ?? _profile.phoneNumber).trim();
+    if (ph.isNotEmpty && !ph.startsWith('***')) {
+      keys.add(normalizeAuthIdentifier(ph));
+    }
+    return keys;
+  }
+
+  String? _lookupAccountAvatar({
+    String? userId,
+    String? email,
+    String? phone,
+  }) {
+    for (final key in _accountAvatarKeys(
+      userId: userId,
+      email: email,
+      phone: phone,
+    )) {
+      final found = _savedAvatarsByAccount[key];
+      if (found != null && found.isNotEmpty) return found;
+    }
+    return null;
+  }
+
+  void _recordAccountAvatar(String avatarPath) {
+    final trimmed = avatarPath.trim();
+    if (trimmed.isEmpty) return;
+    for (final key in _accountAvatarKeys()) {
+      _savedAvatarsByAccount[key] = trimmed;
+      final demo = _localDemoAccounts[key];
+      if (demo != null) {
+        demo['avatarPhotoPath'] = trimmed;
+      }
+    }
+  }
+
+  void _clearAccountAvatar() {
+    for (final key in _accountAvatarKeys()) {
+      _savedAvatarsByAccount.remove(key);
+      _localDemoAccounts[key]?.remove('avatarPhotoPath');
+    }
+  }
+
   void updateProfile(UserProfile next) {
     _profile = next;
+    if (_authRole.isSignedIn) {
+      final nextAvatar = next.avatarPhotoPath?.trim() ?? '';
+      if (nextAvatar.isNotEmpty) {
+        _recordAccountAvatar(nextAvatar);
+      } else {
+        _clearAccountAvatar();
+      }
+    }
     _persist();
     notifyListeners();
     if (_isOnline && apiService.isConfigured && _authRole.isSignedIn) {
@@ -692,6 +766,18 @@ class ReportRepository extends ChangeNotifier {
               ? session.maskedPhone!.trim()
               : _profile.phoneNumber);
 
+    final serverAvatar = (session.avatarUrl ?? '').trim();
+    final cachedAvatar = _lookupAccountAvatar(
+      userId: session.userId,
+      email: nextEmail.isNotEmpty ? nextEmail : _profile.email,
+      phone: nextPhone,
+    );
+    final resolvedAvatar = serverAvatar.isNotEmpty
+        ? serverAvatar
+        : (cachedAvatar ?? _profile.avatarPhotoPath);
+    final hasResolvedAvatar =
+        resolvedAvatar != null && resolvedAvatar.trim().isNotEmpty;
+
     _profile = _profile.copyWith(
       khmerName: nextKhmerName,
       englishName: nextEnglishName,
@@ -704,9 +790,21 @@ class ReportRepository extends ChangeNotifier {
       englishHomeArea: (session.englishHomeArea ?? '').trim().isNotEmpty
           ? session.englishHomeArea!.trim()
           : _profile.englishHomeArea,
+      avatarPhotoPath: hasResolvedAvatar ? resolvedAvatar.trim() : null,
+      clearAvatar: !hasResolvedAvatar,
     );
 
+    if (hasResolvedAvatar) {
+      _recordAccountAvatar(resolvedAvatar.trim());
+    }
+
     _persist();
+    if (serverAvatar.isEmpty &&
+        hasResolvedAvatar &&
+        _isOnline &&
+        apiService.isConfigured) {
+      unawaited(apiService.updateRemoteProfile(_profile));
+    }
     _disconnectLiveUpdates();
     _connectLiveUpdates();
     if (_isOnline && apiService.isConfigured) {
@@ -843,6 +941,7 @@ class ReportRepository extends ChangeNotifier {
         khmerName: trimmedName,
         englishName: trimmedName,
         homeProvinceCode: _profile.homeProvinceCode,
+        avatarPhotoPath: !_authRole.isSignedIn ? _profile.avatarPhotoPath : null,
         includeCurrentGuestToken: !_authRole.isSignedIn,
       );
       final verified = result.session;
@@ -865,6 +964,10 @@ class ReportRepository extends ChangeNotifier {
     _authRole = UserRole.citizen;
     _authProvider = AuthProviderType.phoneOtp;
     _authUserId ??= 'local-phone-${normalizeAuthIdentifier(trimmedPhone)}';
+    final cachedPhoneAvatar = _lookupAccountAvatar(
+      userId: _authUserId,
+      phone: trimmedPhone,
+    );
     _profile = _profile.copyWith(
       phoneNumber: trimmedPhone,
       khmerName: trimmedName.isNotEmpty
@@ -877,7 +980,12 @@ class ReportRepository extends ChangeNotifier {
           : (UserProfile.isDefaultOrEmptyName(_profile.englishName)
                 ? 'Citizen'
                 : _profile.englishName),
+      avatarPhotoPath: _profile.avatarPhotoPath ?? cachedPhoneAvatar,
     );
+    if (_profile.avatarPhotoPath != null &&
+        _profile.avatarPhotoPath!.trim().isNotEmpty) {
+      _recordAccountAvatar(_profile.avatarPhotoPath!.trim());
+    }
     _persist();
     notifyListeners();
     return const AuthActionOutcome(success: true, role: UserRole.citizen);
@@ -944,6 +1052,7 @@ class ReportRepository extends ChangeNotifier {
         homeProvinceCode: _profile.homeProvinceCode,
         khmerHomeArea: _profile.khmerHomeArea,
         englishHomeArea: _profile.englishHomeArea,
+        avatarPhotoPath: !_authRole.isSignedIn ? _profile.avatarPhotoPath : null,
         includeCurrentGuestToken: !_authRole.isSignedIn,
       );
       final session = result.session;
@@ -980,6 +1089,9 @@ class ReportRepository extends ChangeNotifier {
       'englishName': resolvedEn,
       'email': isEmail ? normalizedKey : '',
       'phone': isEmail ? '' : trimmedId,
+      if (_profile.avatarPhotoPath != null &&
+          _profile.avatarPhotoPath!.trim().isNotEmpty)
+        'avatarPhotoPath': _profile.avatarPhotoPath!.trim(),
     };
     _authRole = UserRole.citizen;
     _authProvider = AuthProviderType.password;
@@ -990,6 +1102,10 @@ class ReportRepository extends ChangeNotifier {
       email: isEmail ? normalizedKey : _profile.email,
       phoneNumber: isEmail ? _profile.phoneNumber : trimmedId,
     );
+    if (_profile.avatarPhotoPath != null &&
+        _profile.avatarPhotoPath!.trim().isNotEmpty) {
+      _recordAccountAvatar(_profile.avatarPhotoPath!.trim());
+    }
     _persist();
     notifyListeners();
     return const AuthActionOutcome(success: true, role: UserRole.citizen);
@@ -1055,6 +1171,15 @@ class ReportRepository extends ChangeNotifier {
     _authRole = UserRole.citizen;
     _authProvider = AuthProviderType.password;
     _authUserId = 'local-user-$normalizedKey';
+    final demoAvatar = (stored['avatarPhotoPath'] ?? '').trim();
+    final cachedAvatar = _lookupAccountAvatar(
+      userId: _authUserId,
+      email: stored['email'],
+      phone: stored['phone'],
+    );
+    final restoredAvatar = demoAvatar.isNotEmpty
+        ? demoAvatar
+        : (cachedAvatar ?? _profile.avatarPhotoPath);
     _profile = _profile.copyWith(
       khmerName: stored['khmerName'] ?? 'ពលរដ្ឋ',
       englishName: stored['englishName'] ?? 'Citizen',
@@ -1064,6 +1189,7 @@ class ReportRepository extends ChangeNotifier {
       phoneNumber: (stored['phone'] ?? '').isNotEmpty
           ? stored['phone']
           : _profile.phoneNumber,
+      avatarPhotoPath: restoredAvatar,
     );
     _persist();
     notifyListeners();
@@ -1119,6 +1245,13 @@ class ReportRepository extends ChangeNotifier {
       _authRole = UserRole.citizen;
       _authProvider = AuthProviderType.google;
       _authUserId ??= 'local-google-citizen';
+      final nextEmail = _profile.email.isEmpty
+          ? 'citizen@gmail.com'
+          : _profile.email;
+      final cachedGoogleAvatar = _lookupAccountAvatar(
+        userId: _authUserId,
+        email: nextEmail,
+      );
       _profile = _profile.copyWith(
         khmerName: UserProfile.isDefaultOrEmptyName(_profile.khmerName)
             ? 'ពលរដ្ឋ Google'
@@ -1126,10 +1259,13 @@ class ReportRepository extends ChangeNotifier {
         englishName: UserProfile.isDefaultOrEmptyName(_profile.englishName)
             ? 'Google Citizen'
             : _profile.englishName,
-        email: _profile.email.isEmpty
-            ? 'citizen@gmail.com'
-            : _profile.email,
+        email: nextEmail,
+        avatarPhotoPath: _profile.avatarPhotoPath ?? cachedGoogleAvatar,
       );
+      if (_profile.avatarPhotoPath != null &&
+          _profile.avatarPhotoPath!.trim().isNotEmpty) {
+        _recordAccountAvatar(_profile.avatarPhotoPath!.trim());
+      }
       _persist();
       notifyListeners();
       return const AuthActionOutcome(success: true, role: UserRole.citizen);
@@ -1140,6 +1276,7 @@ class ReportRepository extends ChangeNotifier {
         idToken: clientOutcome.idToken,
         accessToken: clientOutcome.accessToken,
         homeProvinceCode: _profile.homeProvinceCode,
+        avatarPhotoPath: !_authRole.isSignedIn ? _profile.avatarPhotoPath : null,
         includeCurrentGuestToken: !_authRole.isSignedIn,
       );
       final session = result.session;
@@ -1263,11 +1400,20 @@ class ReportRepository extends ChangeNotifier {
     _authAgencyCode = 'MPWT';
     _authUserId = 'local-staff-$trimmedEmail';
     final localOfficerName = trimmedEmail.split('@').first;
+    final cachedStaffAvatar = _lookupAccountAvatar(
+      userId: _authUserId,
+      email: trimmedEmail,
+    );
     _profile = _profile.copyWith(
       khmerName: 'មន្ត្រីស្ថាប័ន',
       englishName: localOfficerName.isEmpty ? 'Staff Officer' : localOfficerName,
       email: trimmedEmail,
+      avatarPhotoPath: _profile.avatarPhotoPath ?? cachedStaffAvatar,
     );
+    if (_profile.avatarPhotoPath != null &&
+        _profile.avatarPhotoPath!.trim().isNotEmpty) {
+      _recordAccountAvatar(_profile.avatarPhotoPath!.trim());
+    }
     _persist();
     notifyListeners();
     return const AuthActionOutcome(success: true, role: UserRole.agencyStaff);
@@ -2797,9 +2943,10 @@ class ReportRepository extends ChangeNotifier {
 
   /// Fetches live reports and alerts from the configured FastAPI backend.
   Future<void> refreshFromBackend() async {
-    if (!await _ensureBackendSession()) return;
+    if (_disposed || !await _ensureBackendSession()) return;
     final remoteReports = await apiService.fetchReportsViewport();
     final remoteAlerts = await apiService.fetchAlerts();
+    if (_disposed) return;
     var changed = false;
 
     if (remoteReports != null) {

@@ -39,6 +39,7 @@ class GoogleIdentity:
     email: str | None
     email_verified: bool
     name: str | None = None
+    picture: str | None = None
 
 
 @dataclass
@@ -171,11 +172,14 @@ class HttpGoogleOAuthProvider:
             raise GoogleOAuthInvalidError("Google account email is not verified.")
 
         name = str(data.get("name") or "").strip() or None
+        raw_pic = str(data.get("picture") or "").strip()
+        picture = raw_pic if raw_pic.startswith("https://") and len(raw_pic) <= 2048 else None
         return GoogleIdentity(
             sub=sub,
             email=email_raw,
             email_verified=email_verified,
             name=name,
+            picture=picture,
         )
 
     async def verify_access_token(self, access_token: str) -> GoogleIdentity:
@@ -215,11 +219,14 @@ class HttpGoogleOAuthProvider:
             raise GoogleOAuthInvalidError("Google account email is not verified.")
 
         name = str(profile.get("name") or "").strip() or None
+        raw_pic = str(profile.get("picture") or info.get("picture") or "").strip()
+        picture = raw_pic if raw_pic.startswith("https://") and len(raw_pic) <= 2048 else None
         return GoogleIdentity(
             sub=sub,
             email=email_raw,
             email_verified=email_verified,
             name=name,
+            picture=picture,
         )
 
     def start_browser_flow(

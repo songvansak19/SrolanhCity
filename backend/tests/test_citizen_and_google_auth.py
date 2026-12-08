@@ -143,6 +143,101 @@ async def test_citizen_register_login_phone_normalization_and_guest_upgrade(
         assert prof_patch.json()["english_name"] == "Sokha Updated"
         assert prof_patch.json()["home_province_code"] == "siem_reap"
 
+        # 8. Avatar sync via PATCH /profile, login persistence, invalid scheme rejection, & clear
+        sample_png_uri = (
+            "data:image/png;base64,"
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        )
+        bad_avatar = await client.patch(
+            "/api/v1/auth/profile",
+            headers=citizen_headers,
+            json={"avatar_url": "javascript:alert(1)"},
+        )
+        assert bad_avatar.status_code == 400
+
+        avatar_patch = await client.patch(
+            "/api/v1/auth/profile",
+            headers=citizen_headers,
+            json={"avatar_url": sample_png_uri},
+        )
+        assert avatar_patch.status_code == 200
+        assert avatar_patch.json()["avatar_url"] == sample_png_uri
+
+        relogin = await client.post(
+            "/api/v1/auth/login",
+            json={"identifier": "012888999", "password": "StrongCitizen!2026"},
+        )
+        assert relogin.status_code == 200
+        assert relogin.json()["avatar_url"] == sample_png_uri
+
+        cleared = await client.patch(
+            "/api/v1/auth/profile",
+            headers=citizen_headers,
+            json={"clear_avatar": True},
+        )
+        assert cleared.status_code == 200
+        assert cleared.json()["avatar_url"] is None
+
+
+@pytest.mark.asyncio
+async def test_profile_phone_linking_and_conflict_guard(sqlite_app: FastAPI) -> None:
+    """Email citizen can link a phone via PATCH /profile, login with it, and block conflicts."""
+    sample_png_uri = (
+        "data:image/png;base64,"
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    transport = httpx.ASGITransport(app=sqlite_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        # User A registers by email
+        reg_a = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "identifier": "alice@example.com",
+                "password": "AlicePassword!1",
+                "english_name": "Alice",
+            },
+        )
+        assert reg_a.status_code == 201
+        headers_a = {"Authorization": f"Bearer {reg_a.json()['access_token']}"}
+
+        # User B registers by phone
+        reg_b = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "identifier": "012 777 888",
+                "password": "BobPassword!1",
+                "english_name": "Bob",
+            },
+        )
+        assert reg_b.status_code == 201
+
+        # Alice cannot steal Bob's normalized phone number -> 409 Conflict
+        conflict = await client.patch(
+            "/api/v1/auth/profile",
+            headers=headers_a,
+            json={"phone_number": "+85512777888"},
+        )
+        assert conflict.status_code == 409
+
+        # Alice links her own phone + avatar via PATCH /profile
+        linked = await client.patch(
+            "/api/v1/auth/profile",
+            headers=headers_a,
+            json={"phone_number": "096 234 5678", "avatar_url": sample_png_uri},
+        )
+        assert linked.status_code == 200
+        assert linked.json()["masked_phone"] == "***5678"
+
+        # Alice logs in using international phone format + password & keeps avatar + masked_phone
+        phone_login = await client.post(
+            "/api/v1/auth/login",
+            json={"identifier": "+855 96 234 5678", "password": "AlicePassword!1"},
+        )
+        assert phone_login.status_code == 200
+        assert phone_login.json()["user_id"] == reg_a.json()["user_id"]
+        assert phone_login.json()["masked_phone"] == "***5678"
+        assert phone_login.json()["avatar_url"] == sample_png_uri
+
 
 @pytest.mark.asyncio
 async def test_email_registration_and_auth_rate_limiting(sqlite_app: FastAPI) -> None:
@@ -200,6 +295,7 @@ def _make_mock_google_provider(sqlite_app: FastAPI) -> HttpGoogleOAuthProvider:
                         "email": "dara.google@example.com",
                         "email_verified": "true",
                         "name": "Dara Google",
+                        "picture": "https://lh3.googleusercontent.com/a/dara-pic=s96-c",
                     },
                 )
             if id_tok == "wrong-aud-token":
@@ -335,11 +431,26 @@ async def test_google_oauth_direct_tokens_guest_upgrade_and_staff_protection(
         assert g_login.json()["user_id"] == guest_id
         assert g_login.json()["role"] == "citizen"
         assert g_login.json()["email"] == "dara.google@example.com"
+        assert g_login.json()["avatar_url"] == "https://lh3.googleusercontent.com/a/dara-pic=s96-c"
 
-        # 5. Repeat Google login without guest token resolves same user_id via google_sub
+        # Custom avatar uploaded by citizen is NOT overwritten on subsequent Google login
+        custom_png = (
+            "data:image/png;base64,"
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        )
+        g_hdr = {"Authorization": f"Bearer {g_login.json()['access_token']}"}
+        custom_patch = await client.patch(
+            "/api/v1/auth/profile",
+            headers=g_hdr,
+            json={"avatar_url": custom_png},
+        )
+        assert custom_patch.status_code == 200
+
+        # 5. Repeat Google login without guest token resolves same user_id & keeps custom avatar
         g_repeat = await client.post("/api/v1/auth/google", json={"id_token": "valid-id-token"})
         assert g_repeat.status_code == 200
         assert g_repeat.json()["user_id"] == guest_id
+        assert g_repeat.json()["avatar_url"] == custom_png
 
         # 6. Web GIS access_token flow also succeeds
         web_login = await client.post(

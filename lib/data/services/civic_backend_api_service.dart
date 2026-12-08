@@ -37,6 +37,7 @@ class GuestAuthSession {
     this.homeProvinceCode,
     this.khmerHomeArea,
     this.englishHomeArea,
+    this.avatarUrl,
     this.agencyCode,
   });
 
@@ -51,6 +52,7 @@ class GuestAuthSession {
   final String? homeProvinceCode;
   final String? khmerHomeArea;
   final String? englishHomeArea;
+  final String? avatarUrl;
   final String? agencyCode;
 }
 
@@ -217,6 +219,7 @@ class CivicBackendApiService {
       homeProvinceCode: decoded['home_province_code'] as String?,
       khmerHomeArea: decoded['khmer_home_area'] as String?,
       englishHomeArea: decoded['english_home_area'] as String?,
+      avatarUrl: decoded['avatar_url'] as String?,
       agencyCode: decoded['agency_code'] as String?,
     );
     onSessionUpdated?.call(session);
@@ -328,6 +331,35 @@ class CivicBackendApiService {
     return session;
   }
 
+  Future<String?> _prepareAvatarForSync(String? avatarPath) async {
+    final trimmed = avatarPath?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    if (trimmed.startsWith('data:image/') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    final bytes = await readLocalFileBytes(trimmed);
+    if (bytes == null || bytes.isEmpty) return null;
+    var mime = 'image/jpeg';
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      mime = 'image/png';
+    } else if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      mime = 'image/webp';
+    }
+    return 'data:$mime;base64,${base64Encode(bytes)}';
+  }
+
   Future<AuthApiResult> registerCitizen({
     required String identifier,
     required String password,
@@ -336,8 +368,10 @@ class CivicBackendApiService {
     String? homeProvinceCode,
     String khmerHomeArea = '',
     String englishHomeArea = '',
+    String? avatarPhotoPath,
     bool includeCurrentGuestToken = true,
-  }) {
+  }) async {
+    final preparedAvatar = await _prepareAvatarForSync(avatarPhotoPath);
     return _sendAuthRequest(
       uri: _uri('/api/v1/auth/register'),
       includeGuestAuth: includeCurrentGuestToken,
@@ -354,6 +388,7 @@ class CivicBackendApiService {
           'khmer_home_area': khmerHomeArea.trim(),
         if (englishHomeArea.trim().isNotEmpty)
           'english_home_area': englishHomeArea.trim(),
+        'avatar_url': ?preparedAvatar,
       },
     );
   }
@@ -430,8 +465,10 @@ class CivicBackendApiService {
     required String khmerName,
     required String englishName,
     String? homeProvinceCode,
+    String? avatarPhotoPath,
     bool includeCurrentGuestToken = true,
-  }) {
+  }) async {
+    final preparedAvatar = await _prepareAvatarForSync(avatarPhotoPath);
     return _sendAuthRequest(
       uri: _uri('/api/v1/auth/phone/verify'),
       includeGuestAuth: includeCurrentGuestToken,
@@ -444,6 +481,7 @@ class CivicBackendApiService {
             : englishName.trim(),
         if (homeProvinceCode != null && homeProvinceCode.trim().isNotEmpty)
           'home_province_code': homeProvinceCode.trim(),
+        'avatar_url': ?preparedAvatar,
       },
     );
   }
@@ -467,8 +505,10 @@ class CivicBackendApiService {
     String? idToken,
     String? accessToken,
     String? homeProvinceCode,
+    String? avatarPhotoPath,
     bool includeCurrentGuestToken = true,
-  }) {
+  }) async {
+    final preparedAvatar = await _prepareAvatarForSync(avatarPhotoPath);
     return _sendAuthRequest(
       uri: _uri('/api/v1/auth/google'),
       includeGuestAuth: includeCurrentGuestToken,
@@ -479,6 +519,7 @@ class CivicBackendApiService {
           'access_token': accessToken.trim(),
         if (homeProvinceCode != null && homeProvinceCode.trim().isNotEmpty)
           'home_province_code': homeProvinceCode.trim(),
+        'avatar_url': ?preparedAvatar,
       },
     );
   }
@@ -544,12 +585,21 @@ class CivicBackendApiService {
     if (!isConfigured || _accessToken == null || _accessToken!.isEmpty) {
       return false;
     }
+    final rawPhone = profile.phoneNumber.trim();
+    final rawAvatar = profile.avatarPhotoPath?.trim() ?? '';
+    final preparedAvatar = rawAvatar.isEmpty
+        ? null
+        : await _prepareAvatarForSync(rawAvatar);
     final decoded = await _sendJson(
       method: 'PATCH',
       uri: _uri('/api/v1/auth/profile'),
       body: <String, dynamic>{
         'khmer_name': profile.khmerName,
         'english_name': profile.englishName,
+        if (rawPhone.isEmpty)
+          'clear_phone': true
+        else if (!rawPhone.contains('*'))
+          'phone_number': rawPhone,
         'khmer_home_area': profile.khmerHomeArea,
         'english_home_area': profile.englishHomeArea,
         if (profile.homeProvinceCode != null &&
@@ -557,6 +607,10 @@ class CivicBackendApiService {
           'home_province_code': profile.homeProvinceCode!.trim()
         else
           'clear_home_province': true,
+        if (rawAvatar.isEmpty)
+          'clear_avatar': true
+        else
+          'avatar_url': ?preparedAvatar,
       },
     );
     return decoded != null;

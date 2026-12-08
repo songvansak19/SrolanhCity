@@ -36,6 +36,7 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     khmer_home_area: Mapped[str] = mapped_column(sa.String(200), default="", nullable=False)
     english_home_area: Mapped[str] = mapped_column(sa.String(200), default="", nullable=False)
+    avatar_url: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
     agency_id: Mapped[str | None] = mapped_column(
         sa.String(36),
         sa.ForeignKey("agencies.id", ondelete="SET NULL"),
