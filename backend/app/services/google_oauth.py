@@ -132,9 +132,7 @@ class HttpGoogleOAuthProvider:
         return ids
 
     def _prune_expired(self, ts: float) -> None:
-        expired_ids = [
-            tid for tid, ticket in self._tickets_by_id.items() if ts > ticket.expires_at
-        ]
+        expired_ids = [tid for tid, ticket in self._tickets_by_id.items() if ts > ticket.expires_at]
         for tid in expired_ids:
             popped = self._tickets_by_id.pop(tid, None)
             if popped is not None:
