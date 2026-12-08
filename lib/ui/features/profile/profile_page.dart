@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/models/cambodia_locations.dart';
+import '../../../domain/models/report_models.dart';
 import '../../core/l10n.dart';
 import '../../core/report_scope.dart';
 import '../../core/theme.dart';
@@ -9,8 +10,11 @@ import '../../core/widgets/atmospheric_top_backdrop.dart';
 import '../../core/widgets/bilingual_text.dart';
 import '../../core/widgets/bottom_padding.dart';
 import '../../core/widgets/user_avatar.dart';
+import '../auth/auth_page.dart';
 import '../help/help_center_page.dart';
 import '../news/area_news_page.dart';
+import '../staff/staff_console_page.dart';
+import '../welcome/welcome_page.dart';
 import 'edit_profile_page.dart';
 import 'my_reports_page.dart';
 
@@ -86,6 +90,75 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
+  void _openAuthPage(
+    BuildContext context, {
+    AuthAudience audience = AuthAudience.citizen,
+  }) {
+    HapticFeedback.selectionClick();
+    Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (_) => AuthPage(
+          initialAudience: audience,
+          returnOnSuccess: true,
+        ),
+      ),
+    );
+  }
+
+  void _openStaffConsole(BuildContext context) {
+    HapticFeedback.selectionClick();
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const StaffConsolePage()),
+    );
+  }
+
+  Future<void> _confirmSignOut(BuildContext context, Bilingual tr) async {
+    HapticFeedback.selectionClick();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        icon: const Icon(
+          Icons.logout_rounded,
+          color: AppColors.danger,
+          size: 30,
+        ),
+        title: Text(tr.primary('ចាកចេញពីគណនី?', 'Sign out of account?')),
+        content: Text(
+          tr.primary(
+            'អ្នកអាចចូលគណនីម្តងទៀតគ្រប់ពេលដើម្បីមើលរបាយការណ៍ដែលបានរក្សាទុក។',
+            'You can sign back in anytime to access your saved civic reports.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: Text(tr.primary('បោះបង់', 'Cancel')),
+          ),
+          FilledButton(
+            key: const Key('confirm-sign-out-btn'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: Text(tr.primary('ចាកចេញ', 'Sign Out')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final repo = ReportScope.read(context);
+    await repo.signOut();
+    if (!context.mounted) return;
+    Navigator.pushAndRemoveUntil<void>(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const WelcomePage()),
+      (_) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final repo = ReportScope.of(context);
@@ -96,7 +169,28 @@ class ProfilePage extends StatelessWidget {
     final bottomInset = BottomPadding.of(context, minimum: 28);
     final hasCustomName =
         profile.realDisplayName(englishFirst: settings.englishFirst) != null;
-    final isMember = hasCustomName || profile.hasHomeArea;
+    final isSignedIn = repo.isSignedIn;
+    final isMember = isSignedIn || hasCustomName || profile.hasHomeArea;
+    final statusLabel = switch (repo.authRole) {
+      UserRole.ministryAdmin => tr.primary(
+        'អ្នកគ្រប់គ្រងក្រសួង',
+        'Ministry Admin',
+      ),
+      UserRole.agencyStaff => repo.authAgencyCode != null
+          ? '${tr.primary('មន្ត្រីស្ថាប័ន', 'Agency Staff')} · ${repo.authAgencyCode}'
+          : tr.primary('មន្ត្រីស្ថាប័ន', 'Agency Staff'),
+      UserRole.citizen => tr.primary(
+        'ពលរដ្ឋបានផ្ទៀងផ្ទាត់',
+        'Verified Citizen',
+      ),
+      UserRole.guest =>
+        isMember
+            ? tr.primary('ពលរដ្ឋសកម្ម', 'Civic Member')
+            : tr.primary('គណនីភ្ញៀវ', 'Guest account'),
+    };
+    final contactTag = profile.maskedPhone.isNotEmpty
+        ? profile.maskedPhone
+        : profile.email.trim();
     final area = repo.resolvedNewsArea;
     final areaLabel = CambodiaLocationCatalog.formatSelection(
       province: area.province,
@@ -171,12 +265,7 @@ class ProfilePage extends StatelessWidget {
                             const SizedBox(width: 5),
                             Flexible(
                               child: Text(
-                                isMember
-                                    ? tr.primary(
-                                        'ពលរដ្ឋសកម្ម',
-                                        'Civic Member',
-                                      )
-                                    : tr.primary('គណនីភ្ញៀវ', 'Guest account'),
+                                statusLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -226,9 +315,9 @@ class ProfilePage extends StatelessWidget {
                     child: BilingualText(
                       bilingual: tr,
                       khmer: profile.khmerName,
-                      english: profile.maskedPhone.isEmpty
+                      english: contactTag.isEmpty
                           ? profile.englishName
-                          : '${profile.englishName} · ${profile.maskedPhone}',
+                          : '${profile.englishName} · $contactTag',
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
                       crossAxisAlignment: CrossAxisAlignment.center,
@@ -513,6 +602,159 @@ class ProfilePage extends StatelessWidget {
                             ),
                             onTap: () => _openEditProfile(context),
                           ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Account & Access (Sign In / Upgrade / Staff Console / Sign Out)
+                    _SectionHeader(
+                      title: tr.paired(
+                        'គណនី និងការចូលប្រើប្រាស់',
+                        'Account & Access',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Card(
+                      key: const Key('profile-account-access-card'),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          if (!isSignedIn) ...[
+                            ListTile(
+                              key: const Key('profile-sign-in-btn'),
+                              minVerticalPadding: 10,
+                              leading: const _RowIconBadge(
+                                icon: Icons.login_rounded,
+                                color: AppColors.teal,
+                                backgroundColor: AppColors.tealSoft,
+                              ),
+                              title: Text(
+                                tr.primary(
+                                  'ចូល ឬ បង្កើតគណនី',
+                                  'Sign In or Create Account',
+                                ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                              subtitle: Text(
+                                tr.primary(
+                                  'រក្សាទុករបាយការណ៍របស់អ្នកឆ្លងឧបករណ៍',
+                                  'Back up your reports across devices',
+                                ),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              trailing: const Icon(
+                                Icons.chevron_right,
+                                color: AppColors.muted,
+                              ),
+                              onTap: () => _openAuthPage(context),
+                            ),
+                            const Divider(height: 1, color: AppColors.border),
+                            ListTile(
+                              key: const Key('profile-staff-login-btn'),
+                              minVerticalPadding: 10,
+                              leading: const _RowIconBadge(
+                                icon: Icons.admin_panel_settings_outlined,
+                                color: Color(0xFFB35300),
+                                backgroundColor: AppColors.saffronSoft,
+                              ),
+                              title: Text(
+                                tr.primary(
+                                  'ចូលផ្ទាំងមន្ត្រីអាជ្ញាធរ',
+                                  'Authority Staff Sign-In',
+                                ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                              subtitle: Text(
+                                tr.primary(
+                                  'សម្រាប់មន្ត្រីស្ថាប័ន និងក្រសួង',
+                                  'Official portal for agency & ministry staff',
+                                ),
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              trailing: const Icon(
+                                Icons.chevron_right,
+                                color: AppColors.muted,
+                              ),
+                              onTap: () => _openAuthPage(
+                                context,
+                                audience: AuthAudience.authority,
+                              ),
+                            ),
+                          ] else ...[
+                            if (repo.isAuthority) ...[
+                              ListTile(
+                                key: const Key(
+                                  'profile-open-staff-console-tile',
+                                ),
+                                minVerticalPadding: 10,
+                                leading: const _RowIconBadge(
+                                  icon: Icons.fact_check_outlined,
+                                  color: AppColors.teal,
+                                  backgroundColor: AppColors.tealSoft,
+                                ),
+                                title: Text(
+                                  tr.primary(
+                                    'ផ្ទាំងផ្ទៀងផ្ទាត់បុគ្គលិក',
+                                    'Staff Review Console',
+                                  ),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14.5,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  tr.primary(
+                                    'ពិនិត្យជួររបាយការណ៍ និងចាត់ក្រុមជួសជុល',
+                                    'Verify priority queue & dispatch crews',
+                                  ),
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                trailing: const Icon(
+                                  Icons.chevron_right,
+                                  color: AppColors.muted,
+                                ),
+                                onTap: () => _openStaffConsole(context),
+                              ),
+                              const Divider(height: 1, color: AppColors.border),
+                            ],
+                            ListTile(
+                              key: const Key('profile-sign-out-btn'),
+                              minVerticalPadding: 10,
+                              leading: const _RowIconBadge(
+                                icon: Icons.logout_rounded,
+                                color: AppColors.danger,
+                                backgroundColor: AppColors.dangerSoft,
+                              ),
+                              title: Text(
+                                tr.primary('ចាកចេញពីគណនី', 'Sign Out'),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14.5,
+                                  color: AppColors.danger,
+                                ),
+                              ),
+                              subtitle: Text(
+                                contactTag.isEmpty
+                                    ? statusLabel
+                                    : '$statusLabel · $contactTag',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              trailing: const Icon(
+                                Icons.chevron_right,
+                                color: AppColors.muted,
+                              ),
+                              onTap: () => _confirmSignOut(context, tr),
+                            ),
+                          ],
                         ],
                       ),
                     ),

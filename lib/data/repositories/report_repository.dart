@@ -17,9 +17,39 @@ import '../../domain/services/spatial_clustering_service.dart';
 import '../../domain/services/support_eligibility_service.dart';
 import '../services/civic_ai_service.dart';
 import '../services/civic_backend_api_service.dart';
+import '../services/google_auth_service.dart';
 import '../services/local_storage_service.dart';
 import '../services/reverse_geocoding_service.dart';
 import '../services/ws_helper.dart';
+
+/// Bilingual outcome returned by authentication actions in [ReportRepository].
+class AuthActionOutcome {
+  const AuthActionOutcome({
+    required this.success,
+    this.role = UserRole.guest,
+    this.requiresTotp = false,
+    this.unconfigured = false,
+    this.rateLimited = false,
+    this.cancelled = false,
+    this.khmerError,
+    this.englishError,
+  });
+
+  final bool success;
+  final UserRole role;
+  final bool requiresTotp;
+  final bool unconfigured;
+  final bool rateLimited;
+  final bool cancelled;
+  final String? khmerError;
+  final String? englishError;
+
+  String errorFor({required bool englishFirst}) {
+    final primary = englishFirst ? englishError : khmerError;
+    final fallback = englishFirst ? khmerError : englishError;
+    return primary ?? fallback ?? '';
+  }
+}
 
 /// Typed outcome when a citizen attempts to withdraw a submitted report.
 sealed class ReportRemovalResult {
@@ -51,18 +81,29 @@ class ReportRepository extends ChangeNotifier {
     AppSettings? initialSettings,
     UserProfile? initialProfile,
     ReportDraft? initialDraft,
+    UserRole initialAuthRole = UserRole.guest,
+    AuthProviderType initialAuthProvider = AuthProviderType.guest,
+    String? initialAuthAgencyCode,
     this.storage,
     CivicBackendApiService? apiService,
     CivicAiService? civicAiService,
+    GoogleAuthService? googleAuthService,
   }) : _reports = List<CivicReport>.of(initialReports ?? _seedReports()),
        _alerts = List<AlertItem>.of(initialAlerts ?? _seedAlerts()),
        _settings = initialSettings ?? const AppSettings(),
        _profile = initialProfile ?? const UserProfile(),
        _drafts = initialDraft != null ? [initialDraft] : <ReportDraft>[],
+       _authRole = initialAuthRole,
+       _authProvider = initialAuthProvider,
+       _authAgencyCode = initialAuthAgencyCode,
        apiService = apiService ?? CivicBackendApiService(),
-       civicAiService = civicAiService ?? BackendCivicAiService() {
+       civicAiService = civicAiService ?? BackendCivicAiService(),
+       googleAuthService =
+           googleAuthService ?? const PlatformGoogleAuthService() {
     this.apiService.deviceIdProvider = () => _authUserId;
     this.apiService.onSessionUpdated = _handleBackendSessionUpdated;
+    this.apiService.allowGuestFallbackProvider = () => !_authRole.isSignedIn;
+    this.apiService.onSignedInSessionExpired = _handleSignedInSessionExpired;
   }
 
   static const int maxSavedDrafts = 20;
@@ -76,14 +117,21 @@ class ReportRepository extends ChangeNotifier {
   final LocalStorageService? storage;
   final CivicBackendApiService apiService;
   final CivicAiService civicAiService;
+  final GoogleAuthService googleAuthService;
   AppSettings _settings;
   UserProfile _profile;
   final List<ReportDraft> _drafts;
   final List<_PendingComment> _pendingComments = <_PendingComment>[];
+  final Map<String, Map<String, String>> _localDemoAccounts =
+      <String, Map<String, String>>{};
   GpsCheckpoint? _lastVerifiedGpsCheckpoint;
   String? _authAccessToken;
   String? _authRefreshToken;
   String? _authUserId;
+  UserRole _authRole;
+  AuthProviderType _authProvider;
+  String? _authAgencyCode;
+  bool _googleBrowserFlowCancelled = false;
   int _nextTicketNumber = 20540;
   bool _isOnline = true;
   void Function()? _closeWebSocket;
@@ -115,6 +163,16 @@ class ReportRepository extends ChangeNotifier {
   AppSettings get settings => _settings;
 
   UserProfile get profile => _profile;
+
+  UserRole get authRole => _authRole;
+
+  AuthProviderType get authProvider => _authProvider;
+
+  String? get authAgencyCode => _authAgencyCode;
+
+  bool get isSignedIn => _authRole.isSignedIn;
+
+  bool get isAuthority => _authRole.isAuthority;
 
   ReportDraft? get draft => _drafts.isNotEmpty ? _drafts.first : null;
   UnmodifiableListView<ReportDraft> get drafts => UnmodifiableListView(_drafts);
@@ -459,6 +517,24 @@ class ReportRepository extends ChangeNotifier {
     _authAccessToken = data['authAccessToken'] as String?;
     _authRefreshToken = data['authRefreshToken'] as String?;
     _authUserId = data['authUserId'] as String?;
+    _authRole = UserRole.fromApiValue(data['authRole'] as String?);
+    _authProvider = AuthProviderType.fromStorageValue(
+      data['authProvider'] as String?,
+    );
+    _authAgencyCode = data['authAgencyCode'] as String?;
+
+    final rawDemoAccounts = data['localDemoAccounts'];
+    if (rawDemoAccounts is Map<String, dynamic>) {
+      _localDemoAccounts.clear();
+      rawDemoAccounts.forEach((key, value) {
+        if (value is Map<String, dynamic>) {
+          _localDemoAccounts[key] = value.map(
+            (k, v) => MapEntry(k, v?.toString() ?? ''),
+          );
+        }
+      });
+    }
+
     if (_authAccessToken != null && _authAccessToken!.isNotEmpty) {
       apiService.setAccessToken(_authAccessToken);
     }
@@ -512,6 +588,11 @@ class ReportRepository extends ChangeNotifier {
         if (_authAccessToken != null) 'authAccessToken': _authAccessToken,
         if (_authRefreshToken != null) 'authRefreshToken': _authRefreshToken,
         if (_authUserId != null) 'authUserId': _authUserId,
+        'authRole': _authRole.apiValue,
+        'authProvider': _authProvider.storageValue,
+        if (_authAgencyCode != null) 'authAgencyCode': _authAgencyCode,
+        if (_localDemoAccounts.isNotEmpty)
+          'localDemoAccounts': _localDemoAccounts,
         if (_pendingComments.isNotEmpty)
           'pendingComments': _pendingComments.map((c) => c.toJson()).toList(),
       }),
@@ -543,53 +624,708 @@ class ReportRepository extends ChangeNotifier {
     _profile = next;
     _persist();
     notifyListeners();
+    if (_isOnline && apiService.isConfigured && _authRole.isSignedIn) {
+      unawaited(apiService.updateRemoteProfile(next));
+    }
+  }
+
+  static String normalizeAuthIdentifier(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.contains('@')) {
+      return trimmed.toLowerCase();
+    }
+    var cleaned = trimmed.replaceAll(RegExp(r'[\s\-\(\)\.]'), '');
+    if (cleaned.startsWith('+8550') &&
+        RegExp(r'^\d+$').hasMatch(cleaned.substring(5))) {
+      cleaned = '+855${cleaned.substring(5)}';
+    } else if (cleaned.startsWith('8550') &&
+        cleaned.length >= 11 &&
+        RegExp(r'^\d+$').hasMatch(cleaned.substring(4))) {
+      cleaned = '+855${cleaned.substring(4)}';
+    } else if (cleaned.startsWith('855') &&
+        cleaned.length >= 11 &&
+        RegExp(r'^\d+$').hasMatch(cleaned.substring(3))) {
+      cleaned = '+$cleaned';
+    } else if (cleaned.startsWith('0') &&
+        cleaned.length >= 8 &&
+        cleaned.length <= 11 &&
+        RegExp(r'^\d+$').hasMatch(cleaned.substring(1))) {
+      cleaned = '+855${cleaned.substring(1)}';
+    }
+    return cleaned;
+  }
+
+  void _applySessionPayload(
+    GuestAuthSession session, {
+    required AuthProviderType provider,
+    String? typedPhone,
+    String? typedEmail,
+    String? typedName,
+  }) {
+    _authAccessToken = session.accessToken;
+    _authRefreshToken = session.refreshToken ?? _authRefreshToken;
+    _authUserId = session.userId;
+    _authRole = session.role;
+    _authProvider = provider;
+    _authAgencyCode = session.agencyCode;
+
+    final resolvedName = (typedName ?? '').trim();
+    final serverKh = (session.khmerName ?? '').trim();
+    final serverEn = (session.englishName ?? '').trim();
+
+    final nextKhmerName = resolvedName.isNotEmpty
+        ? resolvedName
+        : (!UserProfile.isDefaultOrEmptyName(serverKh)
+              ? serverKh
+              : _profile.khmerName);
+    final nextEnglishName = resolvedName.isNotEmpty
+        ? resolvedName
+        : (!UserProfile.isDefaultOrEmptyName(serverEn)
+              ? serverEn
+              : _profile.englishName);
+
+    final nextEmail = (session.email ?? typedEmail ?? '').trim();
+    final nextPhone = (typedPhone ?? '').trim().isNotEmpty
+        ? typedPhone!.trim()
+        : ((session.maskedPhone ?? '').trim().isNotEmpty &&
+                  _profile.phoneNumber.isEmpty
+              ? session.maskedPhone!.trim()
+              : _profile.phoneNumber);
+
+    _profile = _profile.copyWith(
+      khmerName: nextKhmerName,
+      englishName: nextEnglishName,
+      email: nextEmail.isNotEmpty ? nextEmail : _profile.email,
+      phoneNumber: nextPhone,
+      homeProvinceCode: session.homeProvinceCode ?? _profile.homeProvinceCode,
+      khmerHomeArea: (session.khmerHomeArea ?? '').trim().isNotEmpty
+          ? session.khmerHomeArea!.trim()
+          : _profile.khmerHomeArea,
+      englishHomeArea: (session.englishHomeArea ?? '').trim().isNotEmpty
+          ? session.englishHomeArea!.trim()
+          : _profile.englishHomeArea,
+    );
+
+    _persist();
+    _disconnectLiveUpdates();
+    _connectLiveUpdates();
+    if (_isOnline && apiService.isConfigured) {
+      if (_authRole.isAuthority) {
+        unawaited(refreshAuthorityQueue());
+      } else {
+        unawaited(refreshFromBackend());
+      }
+    }
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  AuthActionOutcome _mapApiAuthFailure(
+    AuthApiResult result, {
+    required String defaultKhmer,
+    required String defaultEnglish,
+  }) {
+    if (result.rateLimited) {
+      return const AuthActionOutcome(
+        success: false,
+        rateLimited: true,
+        khmerError: 'សំណើច្រើនពេក សូមរង់ចាំបន្តិចមុនព្យាយាមម្តងទៀត។',
+        englishError: 'Too many attempts. Please wait a moment and try again.',
+      );
+    }
+    if (result.conflict) {
+      return const AuthActionOutcome(
+        success: false,
+        khmerError:
+            'គណនីដែលប្រើលេខទូរស័ព្ទ ឬអ៊ីមែលនេះមានរួចហើយ សូមចូលគណនីជំនួសវិញ។',
+        englishError:
+            'An account with this phone number or email already exists. Please sign in instead.',
+      );
+    }
+    if (result.unconfigured) {
+      return AuthActionOutcome(
+        success: false,
+        unconfigured: true,
+        khmerError: defaultKhmer,
+        englishError: defaultEnglish,
+      );
+    }
+    if (result.networkError) {
+      return const AuthActionOutcome(
+        success: false,
+        khmerError: 'មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេបានទេ សូមពិនិត្យអ៊ីនធឺណិតរបស់អ្នក។',
+        englishError:
+            'Unable to connect to server. Please check your internet connection.',
+      );
+    }
+    final detail = result.errorDetail;
+    return AuthActionOutcome(
+      success: false,
+      requiresTotp: result.requiresTotp,
+      khmerError: defaultKhmer,
+      englishError: (detail != null && detail.isNotEmpty)
+          ? detail
+          : defaultEnglish,
+    );
   }
 
   /// Signs in as a guest citizen (creating/refreshing a backend guest JWT when
   /// online & configured) and refreshes reports from the backend.
   Future<void> signInAsGuest() async {
+    _authRole = UserRole.guest;
+    _authProvider = AuthProviderType.guest;
+    _authAgencyCode = null;
     if (_isOnline && apiService.isConfigured) {
       await _ensureBackendSession();
       _connectLiveUpdates();
       await refreshFromBackend();
     }
+    _persist();
     notifyListeners();
   }
 
+  /// Requests an SMS OTP verification code for [phoneNumber].
+  Future<AuthActionOutcome> requestOtpCode(String phoneNumber) async {
+    final trimmed = phoneNumber.trim();
+    if (trimmed.length < 6) {
+      return const AuthActionOutcome(
+        success: false,
+        khmerError: 'សូមបញ្ចូលលេខទូរស័ព្ទយ៉ាងតិច ៦ ខ្ទង់',
+        englishError: 'Please enter a phone number with at least 6 digits.',
+      );
+    }
+    if (!apiService.isConfigured) {
+      return const AuthActionOutcome(success: true);
+    }
+    if (!_isOnline) {
+      return const AuthActionOutcome(
+        success: false,
+        khmerError: 'ត្រូវការអ៊ីនធឺណិតដើម្បីផ្ញើលេខកូដ SMS OTP។',
+        englishError: 'An internet connection is required to send an SMS OTP.',
+      );
+    }
+    final result = await apiService.requestPhoneOtpDetailed(trimmed);
+    if (result.otpDispatched) {
+      return const AuthActionOutcome(success: true);
+    }
+    return _mapApiAuthFailure(
+      result,
+      defaultKhmer: result.unconfigured
+          ? 'សេវាផ្ញើសារ SMS OTP មិនទាន់បើកដំណើរការទេ — សូមចូលដោយប្រើពាក្យសម្ងាត់ ឬ Google។'
+          : 'មិនអាចផ្ញើលេខកូដ OTP បានទេ សូមពិនិត្យលេខទូរស័ព្ទម្តងទៀត។',
+      defaultEnglish: result.unconfigured
+          ? 'SMS OTP service is unavailable right now — please use Password or Google Sign-In.'
+          : 'Unable to send OTP code. Please check your phone number.',
+    );
+  }
+
   /// Signs in with phone + OTP (upgrading to a verified citizen JWT when
-  /// supported by the backend, or falling back cleanly to a guest session +
-  /// local profile update when offline or SMS OTP is disabled).
-  Future<void> signInWithPhone({
+  /// supported by the backend, or updating local citizen state in offline dev/tests).
+  Future<AuthActionOutcome> signInWithPhone({
     required String phoneNumber,
     required String otpCode,
     required String displayName,
   }) async {
     final trimmedPhone = phoneNumber.trim();
     final trimmedName = displayName.trim();
-    if (_isOnline && apiService.isConfigured) {
-      final verified = await apiService.verifyPhoneOtp(
+    if (apiService.isConfigured) {
+      if (!_isOnline) {
+        return const AuthActionOutcome(
+          success: false,
+          khmerError: 'ត្រូវការអ៊ីនធឺណិតដើម្បីផ្ទៀងផ្ទាត់លេខកូដ OTP។',
+          englishError: 'An internet connection is required to verify OTP.',
+        );
+      }
+      final result = await apiService.verifyPhoneOtpDetailed(
         phoneNumber: trimmedPhone,
         otpCode: otpCode,
         khmerName: trimmedName,
         englishName: trimmedName,
+        homeProvinceCode: _profile.homeProvinceCode,
+        includeCurrentGuestToken: !_authRole.isSignedIn,
       );
-      if (verified != null) {
-        _authAccessToken = verified.accessToken;
-        _authRefreshToken = verified.refreshToken ?? _authRefreshToken;
-        _authUserId = verified.userId;
-      } else {
-        await _ensureBackendSession();
+      final verified = result.session;
+      if (verified == null) {
+        return _mapApiAuthFailure(
+          result,
+          defaultKhmer: 'លេខកូដ OTP មិនត្រឹមត្រូវ ឬផុតកំណត់ហើយ។',
+          defaultEnglish: 'Invalid or expired OTP verification code.',
+        );
       }
-      _connectLiveUpdates();
-      unawaited(refreshFromBackend());
+      _applySessionPayload(
+        verified,
+        provider: AuthProviderType.phoneOtp,
+        typedPhone: trimmedPhone,
+        typedName: trimmedName,
+      );
+      return AuthActionOutcome(success: true, role: verified.role);
     }
+
+    _authRole = UserRole.citizen;
+    _authProvider = AuthProviderType.phoneOtp;
+    _authUserId ??= 'local-phone-${normalizeAuthIdentifier(trimmedPhone)}';
     _profile = _profile.copyWith(
       phoneNumber: trimmedPhone,
-      khmerName: trimmedName.isNotEmpty ? trimmedName : _profile.khmerName,
-      englishName: trimmedName.isNotEmpty ? trimmedName : _profile.englishName,
+      khmerName: trimmedName.isNotEmpty
+          ? trimmedName
+          : (UserProfile.isDefaultOrEmptyName(_profile.khmerName)
+                ? 'ពលរដ្ឋ'
+                : _profile.khmerName),
+      englishName: trimmedName.isNotEmpty
+          ? trimmedName
+          : (UserProfile.isDefaultOrEmptyName(_profile.englishName)
+                ? 'Citizen'
+                : _profile.englishName),
     );
     _persist();
     notifyListeners();
+    return const AuthActionOutcome(success: true, role: UserRole.citizen);
+  }
+
+  /// Creates a citizen account (or upgrades the current guest session) using
+  /// phone number or email + password.
+  Future<AuthActionOutcome> signUpWithPassword({
+    required String identifier,
+    required String password,
+    required String displayName,
+  }) async {
+    final trimmedId = identifier.trim();
+    final trimmedName = displayName.trim();
+    final isEmail = trimmedId.contains('@');
+    if (isEmail) {
+      if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(trimmedId)) {
+        return const AuthActionOutcome(
+          success: false,
+          khmerError: 'សូមបញ្ចូលអាសយដ្ឋានអ៊ីមែលឲ្យបានត្រឹមត្រូវ។',
+          englishError: 'Please enter a valid email address.',
+        );
+      }
+    } else if (normalizeAuthIdentifier(trimmedId).length < 6) {
+      return const AuthActionOutcome(
+        success: false,
+        khmerError: 'សូមបញ្ចូលលេខទូរស័ព្ទយ៉ាងតិច ៦ ខ្ទង់។',
+        englishError: 'Please enter a valid phone number (at least 6 digits).',
+      );
+    }
+    if (password.trim().length < 8) {
+      return const AuthActionOutcome(
+        success: false,
+        khmerError: 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៨ តួអក្សរ។',
+        englishError: 'Password must be at least 8 characters long.',
+      );
+    }
+
+    final resolvedKh = trimmedName.isNotEmpty
+        ? trimmedName
+        : (!UserProfile.isDefaultOrEmptyName(_profile.khmerName)
+              ? _profile.khmerName
+              : 'ពលរដ្ឋ');
+    final resolvedEn = trimmedName.isNotEmpty
+        ? trimmedName
+        : (!UserProfile.isDefaultOrEmptyName(_profile.englishName)
+              ? _profile.englishName
+              : 'Citizen');
+
+    if (apiService.isConfigured) {
+      if (!_isOnline) {
+        return const AuthActionOutcome(
+          success: false,
+          khmerError: 'ត្រូវការអ៊ីនធឺណិតដើម្បីបង្កើតគណនី។',
+          englishError:
+              'An internet connection is required to create an account.',
+        );
+      }
+      final result = await apiService.registerCitizen(
+        identifier: trimmedId,
+        password: password,
+        khmerName: resolvedKh,
+        englishName: resolvedEn,
+        homeProvinceCode: _profile.homeProvinceCode,
+        khmerHomeArea: _profile.khmerHomeArea,
+        englishHomeArea: _profile.englishHomeArea,
+        includeCurrentGuestToken: !_authRole.isSignedIn,
+      );
+      final session = result.session;
+      if (session == null) {
+        return _mapApiAuthFailure(
+          result,
+          defaultKhmer: 'មិនអាចបង្កើតគណនីបានទេ សូមពិនិត្យព័ត៌មានម្តងទៀត។',
+          defaultEnglish: 'Unable to create account. Please check your inputs.',
+        );
+      }
+      _applySessionPayload(
+        session,
+        provider: AuthProviderType.password,
+        typedPhone: isEmail ? null : trimmedId,
+        typedEmail: isEmail ? trimmedId.toLowerCase() : null,
+        typedName: trimmedName,
+      );
+      return AuthActionOutcome(success: true, role: session.role);
+    }
+
+    final normalizedKey = normalizeAuthIdentifier(trimmedId);
+    if (_localDemoAccounts.containsKey(normalizedKey)) {
+      return const AuthActionOutcome(
+        success: false,
+        khmerError:
+            'គណនីដែលប្រើលេខទូរស័ព្ទ ឬអ៊ីមែលនេះមានរួចហើយ សូមចូលគណនីជំនួសវិញ។',
+        englishError:
+            'An account with this phone number or email already exists. Please sign in instead.',
+      );
+    }
+    _localDemoAccounts[normalizedKey] = <String, String>{
+      'password': password,
+      'khmerName': resolvedKh,
+      'englishName': resolvedEn,
+      'email': isEmail ? normalizedKey : '',
+      'phone': isEmail ? '' : trimmedId,
+    };
+    _authRole = UserRole.citizen;
+    _authProvider = AuthProviderType.password;
+    _authUserId ??= 'local-user-$normalizedKey';
+    _profile = _profile.copyWith(
+      khmerName: resolvedKh,
+      englishName: resolvedEn,
+      email: isEmail ? normalizedKey : _profile.email,
+      phoneNumber: isEmail ? _profile.phoneNumber : trimmedId,
+    );
+    _persist();
+    notifyListeners();
+    return const AuthActionOutcome(success: true, role: UserRole.citizen);
+  }
+
+  /// Authenticates an existing citizen using phone number or email + password.
+  Future<AuthActionOutcome> signInWithPassword({
+    required String identifier,
+    required String password,
+  }) async {
+    final trimmedId = identifier.trim();
+    if (trimmedId.length < 4 || password.isEmpty) {
+      return const AuthActionOutcome(
+        success: false,
+        khmerError: 'សូមបញ្ចូលលេខទូរស័ព្ទ/អ៊ីមែល និងពាក្យសម្ងាត់។',
+        englishError: 'Please enter your phone/email and password.',
+      );
+    }
+    final isEmail = trimmedId.contains('@');
+
+    if (apiService.isConfigured) {
+      if (!_isOnline) {
+        return const AuthActionOutcome(
+          success: false,
+          khmerError: 'ត្រូវការអ៊ីនធឺណិតដើម្បីចូលគណនី។',
+          englishError: 'An internet connection is required to sign in.',
+        );
+      }
+      final result = await apiService.loginCitizen(
+        identifier: trimmedId,
+        password: password,
+      );
+      final session = result.session;
+      if (session == null) {
+        return _mapApiAuthFailure(
+          result,
+          defaultKhmer: result.requiresTotp
+              ? 'គណនីមន្ត្រីនេះត្រូវការចូលតាមផ្ទាំងមន្ត្រីជាមួយលេខកូដ 2FA។'
+              : 'លេខទូរស័ព្ទ/អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ។',
+          defaultEnglish: 'Invalid phone/email or password.',
+        );
+      }
+      _applySessionPayload(
+        session,
+        provider: session.role.isAuthority
+            ? AuthProviderType.authority
+            : AuthProviderType.password,
+        typedPhone: isEmail ? null : trimmedId,
+        typedEmail: isEmail ? trimmedId.toLowerCase() : null,
+      );
+      return AuthActionOutcome(success: true, role: session.role);
+    }
+
+    final normalizedKey = normalizeAuthIdentifier(trimmedId);
+    final stored = _localDemoAccounts[normalizedKey];
+    if (stored == null || stored['password'] != password) {
+      return const AuthActionOutcome(
+        success: false,
+        khmerError: 'លេខទូរស័ព្ទ/អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ។',
+        englishError: 'Invalid phone/email or password.',
+      );
+    }
+    _authRole = UserRole.citizen;
+    _authProvider = AuthProviderType.password;
+    _authUserId = 'local-user-$normalizedKey';
+    _profile = _profile.copyWith(
+      khmerName: stored['khmerName'] ?? 'ពលរដ្ឋ',
+      englishName: stored['englishName'] ?? 'Citizen',
+      email: (stored['email'] ?? '').isNotEmpty
+          ? stored['email']
+          : _profile.email,
+      phoneNumber: (stored['phone'] ?? '').isNotEmpty
+          ? stored['phone']
+          : _profile.phoneNumber,
+    );
+    _persist();
+    notifyListeners();
+    return const AuthActionOutcome(success: true, role: UserRole.citizen);
+  }
+
+  /// Cancels an in-progress system-browser Google OAuth polling loop.
+  void cancelPendingGoogleSignIn() {
+    _googleBrowserFlowCancelled = true;
+  }
+
+  /// Authenticates with Google OAuth 2.0 (Web GIS popup or IO system browser).
+  Future<AuthActionOutcome> signInWithGoogle() async {
+    _googleBrowserFlowCancelled = false;
+    if (apiService.isConfigured && !_isOnline) {
+      return const AuthActionOutcome(
+        success: false,
+        khmerError: 'ត្រូវការអ៊ីនធឺណិតដើម្បីចូលជាមួយ Google។',
+        englishError:
+            'An internet connection is required to sign in with Google.',
+      );
+    }
+
+    final clientOutcome = await googleAuthService.requestGoogleAuth(
+      backendBaseUrl: apiService.normalizedBaseUrl,
+      currentAccessToken: !_authRole.isSignedIn ? _authAccessToken : null,
+    );
+
+    if (clientOutcome.cancelled || _googleBrowserFlowCancelled) {
+      return const AuthActionOutcome(success: false, cancelled: true);
+    }
+    if (clientOutcome.unconfigured) {
+      return const AuthActionOutcome(
+        success: false,
+        unconfigured: true,
+        khmerError:
+            'ការចូលជាមួយ Google មិនទាន់បានកំណត់លើម៉ាស៊ីនមេនេះទេ — សូមប្រើលេខទូរស័ព្ទ ឬអ៊ីមែល និងពាក្យសម្ងាត់។',
+        englishError:
+            'Google Sign-In is not configured on this server yet — please sign in with Phone/Email & Password.',
+      );
+    }
+    if (clientOutcome.errorMessage != null &&
+        !clientOutcome.hasDirectToken &&
+        !clientOutcome.hasBrowserTicket) {
+      return AuthActionOutcome(
+        success: false,
+        khmerError: 'មិនអាចភ្ជាប់គណនី Google បានទេ សូមព្យាយាមម្តងទៀត។',
+        englishError: clientOutcome.errorMessage,
+      );
+    }
+
+    if (!apiService.isConfigured) {
+      _authRole = UserRole.citizen;
+      _authProvider = AuthProviderType.google;
+      _authUserId ??= 'local-google-citizen';
+      _profile = _profile.copyWith(
+        khmerName: UserProfile.isDefaultOrEmptyName(_profile.khmerName)
+            ? 'ពលរដ្ឋ Google'
+            : _profile.khmerName,
+        englishName: UserProfile.isDefaultOrEmptyName(_profile.englishName)
+            ? 'Google Citizen'
+            : _profile.englishName,
+        email: _profile.email.isEmpty
+            ? 'citizen@gmail.com'
+            : _profile.email,
+      );
+      _persist();
+      notifyListeners();
+      return const AuthActionOutcome(success: true, role: UserRole.citizen);
+    }
+
+    if (clientOutcome.hasDirectToken) {
+      final result = await apiService.loginWithGoogleToken(
+        idToken: clientOutcome.idToken,
+        accessToken: clientOutcome.accessToken,
+        homeProvinceCode: _profile.homeProvinceCode,
+        includeCurrentGuestToken: !_authRole.isSignedIn,
+      );
+      final session = result.session;
+      if (session == null) {
+        return _mapApiAuthFailure(
+          result,
+          defaultKhmer: 'មិនអាចផ្ទៀងផ្ទាត់គណនី Google បានទេ។',
+          defaultEnglish: 'Google Sign-In verification failed.',
+        );
+      }
+      _applySessionPayload(session, provider: AuthProviderType.google);
+      return AuthActionOutcome(success: true, role: session.role);
+    }
+
+    if (clientOutcome.hasBrowserTicket) {
+      final deadline = DateTime.now().add(const Duration(seconds: 90));
+      while (DateTime.now().isBefore(deadline)) {
+        if (_googleBrowserFlowCancelled || _disposed) {
+          return const AuthActionOutcome(success: false, cancelled: true);
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 1400));
+        if (_googleBrowserFlowCancelled || _disposed) {
+          return const AuthActionOutcome(success: false, cancelled: true);
+        }
+        final poll = await apiService.exchangeGoogleBrowserTicket(
+          ticketId: clientOutcome.ticketId!,
+          codeVerifier: clientOutcome.codeVerifier!,
+        );
+        if (poll.pending) continue;
+        final session = poll.session;
+        if (session != null) {
+          _applySessionPayload(session, provider: AuthProviderType.google);
+          return AuthActionOutcome(success: true, role: session.role);
+        }
+        return _mapApiAuthFailure(
+          poll,
+          defaultKhmer: 'ការចូលជាមួយ Google ត្រូវបានបោះបង់ ឬផុតកំណត់។',
+          defaultEnglish: 'Google Sign-In was cancelled or expired.',
+        );
+      }
+      return const AuthActionOutcome(
+        success: false,
+        khmerError: 'អស់ពេលរង់ចាំការចូល Google ក្នុងកម្មវិធីរុករក។',
+        englishError: 'Timed out waiting for Google Sign-In in browser.',
+      );
+    }
+
+    return const AuthActionOutcome(
+      success: false,
+      khmerError: 'មិនអាចចូលជាមួយ Google បានទេ។',
+      englishError: 'Unable to complete Google Sign-In.',
+    );
+  }
+
+  /// Authenticates an Agency Staff or Ministry Admin officer.
+  Future<AuthActionOutcome> signInAsAuthority({
+    required String email,
+    required String password,
+    String? totpCode,
+  }) async {
+    final trimmedEmail = email.trim().toLowerCase();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(trimmedEmail)) {
+      return const AuthActionOutcome(
+        success: false,
+        khmerError: 'សូមបញ្ចូលអ៊ីមែលផ្លូវការឲ្យបានត្រឹមត្រូវ។',
+        englishError: 'Please enter a valid official email address.',
+      );
+    }
+    if (password.isEmpty) {
+      return const AuthActionOutcome(
+        success: false,
+        khmerError: 'សូមបញ្ចូលពាក្យសម្ងាត់មន្ត្រី។',
+        englishError: 'Please enter your staff password.',
+      );
+    }
+
+    if (apiService.isConfigured) {
+      if (!_isOnline) {
+        return const AuthActionOutcome(
+          success: false,
+          khmerError: 'ត្រូវការអ៊ីនធឺណិតដើម្បីចូលផ្ទាំងមន្ត្រី។',
+          englishError:
+              'An internet connection is required for Authority Staff login.',
+        );
+      }
+      final result = await apiService.loginAuthority(
+        email: trimmedEmail,
+        password: password,
+        totpCode: totpCode,
+      );
+      final session = result.session;
+      if (session == null) {
+        return _mapApiAuthFailure(
+          result,
+          defaultKhmer: result.requiresTotp
+              ? 'សូមបញ្ចូលលេខកូដផ្ទៀងផ្ទាត់ 2FA (TOTP) ៦ ខ្ទង់។'
+              : 'អ៊ីមែល ពាក្យសម្ងាត់ ឬលេខកូដ 2FA មិនត្រឹមត្រូវ។',
+          defaultEnglish: result.requiresTotp
+              ? 'Please enter your 6-digit 2FA (TOTP) verification code.'
+              : 'Invalid official credentials or 2FA code.',
+        );
+      }
+      _applySessionPayload(
+        session,
+        provider: AuthProviderType.authority,
+        typedEmail: trimmedEmail,
+      );
+      return AuthActionOutcome(success: true, role: session.role);
+    }
+
+    // Local demo mode when API_BASE_URL is not configured
+    if (password.length < 6) {
+      return const AuthActionOutcome(
+        success: false,
+        khmerError: 'អ៊ីមែល ឬពាក្យសម្ងាត់មន្ត្រីមិនត្រឹមត្រូវ។',
+        englishError: 'Invalid official credentials.',
+      );
+    }
+    _authRole = UserRole.agencyStaff;
+    _authProvider = AuthProviderType.authority;
+    _authAgencyCode = 'MPWT';
+    _authUserId = 'local-staff-$trimmedEmail';
+    final localOfficerName = trimmedEmail.split('@').first;
+    _profile = _profile.copyWith(
+      khmerName: 'មន្ត្រីស្ថាប័ន',
+      englishName: localOfficerName.isEmpty ? 'Staff Officer' : localOfficerName,
+      email: trimmedEmail,
+    );
+    _persist();
+    notifyListeners();
+    return const AuthActionOutcome(success: true, role: UserRole.agencyStaff);
+  }
+
+  /// Revokes the active session on the backend and resets local auth state to Guest.
+  Future<void> signOut() async {
+    _googleBrowserFlowCancelled = true;
+    final tokenToRevoke = _authRefreshToken;
+    _authAccessToken = null;
+    _authRefreshToken = null;
+    _authUserId = null;
+    _authRole = UserRole.guest;
+    _authProvider = AuthProviderType.guest;
+    _authAgencyCode = null;
+    _profile = const UserProfile();
+    _disconnectLiveUpdates();
+
+    if (_isOnline && apiService.isConfigured) {
+      await apiService.logoutSession(refreshTokenOverride: tokenToRevoke);
+    } else {
+      apiService.setAccessToken(null);
+      apiService.setRefreshToken(null);
+    }
+
+    _persist();
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  /// Refreshes open incidents from `GET /api/v1/authority/queue` for staff users.
+  Future<AuthorityQueueSnapshot?> refreshAuthorityQueue({
+    String? provinceCode,
+  }) async {
+    if (!_isOnline || !apiService.isConfigured || !_authRole.isAuthority) {
+      return null;
+    }
+    final snapshot = await apiService.fetchAuthorityQueue(
+      provinceCode: provinceCode,
+    );
+    if (snapshot == null) return null;
+    final byId = <String, int>{
+      for (var i = 0; i < _reports.length; i++) _reports[i].id: i,
+    };
+    for (final remote in snapshot.items) {
+      final existingIdx = byId[remote.id];
+      if (existingIdx != null) {
+        _reports[existingIdx] = remote;
+      } else {
+        _reports.add(remote);
+      }
+    }
+    _persist();
+    if (!_disposed) {
+      notifyListeners();
+    }
+    return snapshot;
   }
 
   /// Updates live network connectivity state. When connectivity returns (or
@@ -1517,12 +2253,28 @@ class ReportRepository extends ChangeNotifier {
     }
     _persist();
     notifyListeners();
+    if (_isOnline && apiService.isConfigured && _authRole.isAuthority) {
+      unawaited(
+        apiService
+            .dispatchAuthorityCrew(reportId: resolvedId, crewCode: crewCode)
+            .then((remote) {
+              if (remote == null || _disposed) return;
+              final idx = _reports.indexWhere((r) => r.id == remote.id);
+              if (idx != -1) {
+                _reports[idx] = remote;
+                _persist();
+                notifyListeners();
+              }
+            }),
+      );
+    }
     return updated;
   }
 
   /// Marks a repair resolved with after-photo proof and notifies citizens.
   CivicReport? markResolvedWithProof(String reportId, {DateTime? now}) {
-    final index = _reports.indexWhere((r) => r.id == reportId);
+    final resolvedId = _resolveReportId(reportId);
+    final index = _reports.indexWhere((r) => r.id == resolvedId);
     if (index == -1) return null;
     final eventTime = now ?? DateTime.now();
     final existing = _reports[index];
@@ -1564,6 +2316,21 @@ class ReportRepository extends ChangeNotifier {
     }
     _persist();
     notifyListeners();
+    if (_isOnline && apiService.isConfigured && _authRole.isAuthority) {
+      unawaited(
+        apiService
+            .resolveAuthorityReport(reportId: resolvedId, crewCode: crew)
+            .then((remote) {
+              if (remote == null || _disposed) return;
+              final idx = _reports.indexWhere((r) => r.id == remote.id);
+              if (idx != -1) {
+                _reports[idx] = remote;
+                _persist();
+                notifyListeners();
+              }
+            }),
+      );
+    }
     return updated;
   }
 
@@ -1683,15 +2450,32 @@ class ReportRepository extends ChangeNotifier {
 
   void _handleBackendSessionUpdated(GuestAuthSession session) {
     final nextRefresh = session.refreshToken ?? _authRefreshToken;
+    final nextAgency = session.agencyCode ?? _authAgencyCode;
     final changed =
         _authAccessToken != session.accessToken ||
         _authRefreshToken != nextRefresh ||
-        _authUserId != session.userId;
+        _authUserId != session.userId ||
+        _authRole != session.role ||
+        _authAgencyCode != nextAgency;
     _authAccessToken = session.accessToken;
     _authRefreshToken = nextRefresh;
     _authUserId = session.userId;
+    _authRole = session.role;
+    _authAgencyCode = nextAgency;
     if (changed) {
       _persist();
+    }
+  }
+
+  void _handleSignedInSessionExpired() {
+    _authAccessToken = null;
+    _authRefreshToken = null;
+    _authRole = UserRole.guest;
+    _authProvider = AuthProviderType.guest;
+    _authAgencyCode = null;
+    _persist();
+    if (!_disposed) {
+      notifyListeners();
     }
   }
 
@@ -1727,6 +2511,20 @@ class ReportRepository extends ChangeNotifier {
     if (!_isOnline || !apiService.isConfigured) return false;
     if (apiService.accessToken != null && apiService.accessToken!.isNotEmpty) {
       return true;
+    }
+    if (_authRole.isSignedIn) {
+      if (_authRefreshToken != null && _authRefreshToken!.isNotEmpty) {
+        final refreshed = await apiService.refreshSession();
+        if (refreshed != null) {
+          _authAccessToken = refreshed.accessToken;
+          _authRefreshToken = refreshed.refreshToken ?? _authRefreshToken;
+          _authUserId = refreshed.userId;
+          _persist();
+          return true;
+        }
+      }
+      _handleSignedInSessionExpired();
+      return false;
     }
     final session = await apiService.ensureGuestSession(deviceId: _authUserId);
     if (session == null) return false;
@@ -2159,6 +2957,7 @@ class ReportRepository extends ChangeNotifier {
 
   void _connectLiveUpdates() {
     if (_disposed || !_isOnline || !apiService.isConfigured) return;
+    if (apiService.httpClient != null) return;
     if (_closeWebSocket != null) return;
     final wsUrl = buildReportsWebSocketUrl(
       apiService.normalizedBaseUrl,

@@ -29,11 +29,75 @@ class GuestAuthSession {
     required this.accessToken,
     required this.userId,
     this.refreshToken,
+    this.role = UserRole.guest,
+    this.khmerName,
+    this.englishName,
+    this.email,
+    this.maskedPhone,
+    this.homeProvinceCode,
+    this.khmerHomeArea,
+    this.englishHomeArea,
+    this.agencyCode,
   });
 
   final String accessToken;
   final String userId;
   final String? refreshToken;
+  final UserRole role;
+  final String? khmerName;
+  final String? englishName;
+  final String? email;
+  final String? maskedPhone;
+  final String? homeProvinceCode;
+  final String? khmerHomeArea;
+  final String? englishHomeArea;
+  final String? agencyCode;
+}
+
+typedef AuthSessionPayload = GuestAuthSession;
+
+class AuthApiResult {
+  const AuthApiResult({
+    this.session,
+    this.otpDispatched = false,
+    this.maskedPhone,
+    this.pending = false,
+    this.requiresTotp = false,
+    this.unconfigured = false,
+    this.rateLimited = false,
+    this.conflict = false,
+    this.networkError = false,
+    this.statusCode,
+    this.errorDetail,
+  });
+
+  final GuestAuthSession? session;
+  final bool otpDispatched;
+  final String? maskedPhone;
+  final bool pending;
+  final bool requiresTotp;
+  final bool unconfigured;
+  final bool rateLimited;
+  final bool conflict;
+  final bool networkError;
+  final int? statusCode;
+  final String? errorDetail;
+
+  bool get isSuccess => session != null || otpDispatched;
+}
+
+class AuthorityQueueSnapshot {
+  const AuthorityQueueSnapshot({
+    required this.pendingCount,
+    required this.criticalP5Count,
+    required this.resolvedCount,
+    required this.items,
+  });
+
+  final int pendingCount;
+  final int criticalP5Count;
+  final int resolvedCount;
+  final List<CivicReport> items;
 }
 
 class CreateReportOutcome {
@@ -82,6 +146,8 @@ class CivicBackendApiService {
   String? _accessToken;
   String? _refreshToken;
   void Function(GuestAuthSession session)? onSessionUpdated;
+  void Function()? onSignedInSessionExpired;
+  bool Function()? allowGuestFallbackProvider;
   String? Function()? deviceIdProvider;
 
   String get normalizedBaseUrl => _baseUrl;
@@ -122,6 +188,7 @@ class CivicBackendApiService {
       uri: _uri('/api/v1/auth/guest'),
       body: body,
       includeAuth: false,
+      retryOnUnauthorized: false,
     );
     return _parseAuthSession(decoded);
   }
@@ -142,9 +209,105 @@ class CivicBackendApiService {
       accessToken: token,
       userId: userId,
       refreshToken: _refreshToken,
+      role: UserRole.fromApiValue(decoded['role'] as String?),
+      khmerName: decoded['khmer_name'] as String?,
+      englishName: decoded['english_name'] as String?,
+      email: decoded['email'] as String?,
+      maskedPhone: decoded['masked_phone'] as String?,
+      homeProvinceCode: decoded['home_province_code'] as String?,
+      khmerHomeArea: decoded['khmer_home_area'] as String?,
+      englishHomeArea: decoded['english_home_area'] as String?,
+      agencyCode: decoded['agency_code'] as String?,
     );
     onSessionUpdated?.call(session);
     return session;
+  }
+
+  String? _extractErrorDetail(String rawBody) {
+    final trimmed = rawBody.trim();
+    if (trimmed.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is Map<String, dynamic>) {
+        final detail = decoded['detail'];
+        if (detail is String && detail.trim().isNotEmpty) {
+          return detail.trim();
+        }
+        if (detail is List && detail.isNotEmpty) {
+          final first = detail.first;
+          if (first is Map<String, dynamic> && first['msg'] is String) {
+            return (first['msg'] as String).trim();
+          }
+        }
+        if (detail is Map<String, dynamic> && detail['message'] is String) {
+          return (detail['message'] as String).trim();
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<AuthApiResult> _sendAuthRequest({
+    required Uri uri,
+    required Map<String, dynamic> body,
+    bool includeGuestAuth = false,
+  }) async {
+    if (!isConfigured) {
+      return const AuthApiResult(unconfigured: true);
+    }
+    final client = httpClient ?? http.Client();
+    final shouldClose = httpClient == null;
+    try {
+      final response = await _dispatch(
+        client: client,
+        method: 'POST',
+        uri: uri,
+        headers: _headers(includeAuth: includeGuestAuth),
+        body: body,
+      ).timeout(requestTimeout);
+
+      final code = response.statusCode;
+      if (code == 202) {
+        return AuthApiResult(pending: true, statusCode: code);
+      }
+      if (code >= 200 && code < 300) {
+        final decoded = response.body.trim().isEmpty
+            ? <String, dynamic>{}
+            : jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          final session = _parseAuthSession(decoded);
+          if (session != null) {
+            return AuthApiResult(session: session, statusCode: code);
+          }
+        }
+        return AuthApiResult(
+          statusCode: code,
+          errorDetail: 'Unexpected authentication response from server.',
+        );
+      }
+
+      final detail = _extractErrorDetail(response.body);
+      final lowerDetail = (detail ?? '').toLowerCase();
+      final requiresTotp =
+          code == 401 &&
+          (lowerDetail.contains('totp verification code is required') ||
+              lowerDetail.contains('2fa'));
+      return AuthApiResult(
+        statusCode: code,
+        errorDetail: detail,
+        requiresTotp: requiresTotp,
+        unconfigured: code == 503,
+        rateLimited: code == 429,
+        conflict: code == 409,
+      );
+    } catch (_) {
+      return const AuthApiResult(
+        networkError: true,
+        errorDetail: 'Unable to reach authentication server.',
+      );
+    } finally {
+      if (shouldClose) client.close();
+    }
   }
 
   Future<GuestAuthSession?> refreshSession() async {
@@ -156,6 +319,7 @@ class CivicBackendApiService {
       uri: _uri('/api/v1/auth/refresh'),
       body: <String, dynamic>{'refresh_token': _refreshToken},
       includeAuth: false,
+      retryOnUnauthorized: false,
     );
     final session = _parseAuthSession(decoded);
     if (session == null) {
@@ -164,12 +328,123 @@ class CivicBackendApiService {
     return session;
   }
 
+  Future<AuthApiResult> registerCitizen({
+    required String identifier,
+    required String password,
+    required String khmerName,
+    required String englishName,
+    String? homeProvinceCode,
+    String khmerHomeArea = '',
+    String englishHomeArea = '',
+    bool includeCurrentGuestToken = true,
+  }) {
+    return _sendAuthRequest(
+      uri: _uri('/api/v1/auth/register'),
+      includeGuestAuth: includeCurrentGuestToken,
+      body: <String, dynamic>{
+        'identifier': identifier.trim(),
+        'password': password,
+        'khmer_name': khmerName.trim().isEmpty ? 'ពលរដ្ឋ' : khmerName.trim(),
+        'english_name': englishName.trim().isEmpty
+            ? 'Citizen'
+            : englishName.trim(),
+        if (homeProvinceCode != null && homeProvinceCode.trim().isNotEmpty)
+          'home_province_code': homeProvinceCode.trim(),
+        if (khmerHomeArea.trim().isNotEmpty)
+          'khmer_home_area': khmerHomeArea.trim(),
+        if (englishHomeArea.trim().isNotEmpty)
+          'english_home_area': englishHomeArea.trim(),
+      },
+    );
+  }
+
+  Future<AuthApiResult> loginCitizen({
+    required String identifier,
+    required String password,
+  }) {
+    return _sendAuthRequest(
+      uri: _uri('/api/v1/auth/login'),
+      includeGuestAuth: false,
+      body: <String, dynamic>{
+        'identifier': identifier.trim(),
+        'password': password,
+      },
+    );
+  }
+
+  Future<AuthApiResult> requestPhoneOtpDetailed(String phoneNumber) async {
+    if (!isConfigured) {
+      return const AuthApiResult(unconfigured: true);
+    }
+    final client = httpClient ?? http.Client();
+    final shouldClose = httpClient == null;
+    try {
+      final response = await _dispatch(
+        client: client,
+        method: 'POST',
+        uri: _uri('/api/v1/auth/phone/request-otp'),
+        headers: _headers(includeAuth: false),
+        body: <String, dynamic>{'phone_number': phoneNumber.trim()},
+      ).timeout(requestTimeout);
+
+      final code = response.statusCode;
+      if (code >= 200 && code < 300) {
+        String? masked;
+        try {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map<String, dynamic>) {
+            masked = decoded['masked_phone'] as String?;
+          }
+        } catch (_) {}
+        return AuthApiResult(
+          otpDispatched: true,
+          maskedPhone: masked,
+          statusCode: code,
+        );
+      }
+
+      return AuthApiResult(
+        statusCode: code,
+        errorDetail: _extractErrorDetail(response.body),
+        unconfigured: code == 503,
+        rateLimited: code == 429,
+      );
+    } catch (_) {
+      return const AuthApiResult(
+        networkError: true,
+        errorDetail: 'Unable to reach SMS verification server.',
+      );
+    } finally {
+      if (shouldClose) client.close();
+    }
+  }
+
   Future<bool> requestPhoneOtp(String phoneNumber) async {
-    if (!isConfigured) return false;
-    return _sendNoContent(
-      method: 'POST',
-      uri: _uri('/api/v1/auth/phone/request-otp'),
-      body: <String, dynamic>{'phone_number': phoneNumber.trim()},
+    final result = await requestPhoneOtpDetailed(phoneNumber);
+    return result.otpDispatched;
+  }
+
+  Future<AuthApiResult> verifyPhoneOtpDetailed({
+    required String phoneNumber,
+    required String otpCode,
+    required String khmerName,
+    required String englishName,
+    String? homeProvinceCode,
+    bool includeCurrentGuestToken = true,
+  }) {
+    return _sendAuthRequest(
+      uri: _uri('/api/v1/auth/phone/verify'),
+      includeGuestAuth: includeCurrentGuestToken,
+      body: <String, dynamic>{
+        'phone_number': phoneNumber.trim(),
+        'otp_code': otpCode.trim(),
+        'khmer_name': khmerName.trim().isEmpty ? 'ពលរដ្ឋ' : khmerName.trim(),
+        'english_name': englishName.trim().isEmpty
+            ? 'Citizen'
+            : englishName.trim(),
+        if (homeProvinceCode != null && homeProvinceCode.trim().isNotEmpty)
+          'home_province_code': homeProvinceCode.trim(),
+      },
     );
   }
 
@@ -179,20 +454,179 @@ class CivicBackendApiService {
     required String khmerName,
     required String englishName,
   }) async {
-    if (!isConfigured) return null;
-    final decoded = await _sendJson(
-      method: 'POST',
-      uri: _uri('/api/v1/auth/phone/verify'),
+    final result = await verifyPhoneOtpDetailed(
+      phoneNumber: phoneNumber,
+      otpCode: otpCode,
+      khmerName: khmerName,
+      englishName: englishName,
+    );
+    return result.session;
+  }
+
+  Future<AuthApiResult> loginWithGoogleToken({
+    String? idToken,
+    String? accessToken,
+    String? homeProvinceCode,
+    bool includeCurrentGuestToken = true,
+  }) {
+    return _sendAuthRequest(
+      uri: _uri('/api/v1/auth/google'),
+      includeGuestAuth: includeCurrentGuestToken,
       body: <String, dynamic>{
-        'phone_number': phoneNumber.trim(),
-        'otp_code': otpCode.trim(),
-        'khmer_name': khmerName.trim().isEmpty ? 'ពលរដ្ឋ' : khmerName.trim(),
-        'english_name': englishName.trim().isEmpty
-            ? 'Citizen'
-            : englishName.trim(),
+        if (idToken != null && idToken.trim().isNotEmpty)
+          'id_token': idToken.trim(),
+        if (accessToken != null && accessToken.trim().isNotEmpty)
+          'access_token': accessToken.trim(),
+        if (homeProvinceCode != null && homeProvinceCode.trim().isNotEmpty)
+          'home_province_code': homeProvinceCode.trim(),
       },
     );
-    return _parseAuthSession(decoded);
+  }
+
+  Future<AuthApiResult> exchangeGoogleBrowserTicket({
+    required String ticketId,
+    required String codeVerifier,
+  }) {
+    return _sendAuthRequest(
+      uri: _uri('/api/v1/auth/google/exchange'),
+      includeGuestAuth: false,
+      body: <String, dynamic>{
+        'ticket_id': ticketId.trim(),
+        'code_verifier': codeVerifier.trim(),
+      },
+    );
+  }
+
+  Future<AuthApiResult> loginAuthority({
+    required String email,
+    required String password,
+    String? totpCode,
+  }) {
+    final trimmedTotp = totpCode?.trim();
+    return _sendAuthRequest(
+      uri: _uri('/api/v1/auth/authority/login'),
+      includeGuestAuth: false,
+      body: <String, dynamic>{
+        'email': email.trim(),
+        'password': password,
+        if (trimmedTotp != null && trimmedTotp.isNotEmpty)
+          'totp_code': trimmedTotp,
+      },
+    );
+  }
+
+  Future<bool> logoutSession({String? refreshTokenOverride}) async {
+    final tokenToRevoke = (refreshTokenOverride ?? _refreshToken)?.trim();
+    _accessToken = null;
+    _refreshToken = null;
+    if (!isConfigured || tokenToRevoke == null || tokenToRevoke.isEmpty) {
+      return true;
+    }
+    final client = httpClient ?? http.Client();
+    final shouldClose = httpClient == null;
+    try {
+      final resp = await _dispatch(
+        client: client,
+        method: 'POST',
+        uri: _uri('/api/v1/auth/logout'),
+        headers: _headers(includeAuth: false),
+        body: <String, dynamic>{'refresh_token': tokenToRevoke},
+      ).timeout(const Duration(seconds: 10));
+      return resp.statusCode >= 200 && resp.statusCode < 300;
+    } catch (_) {
+      return false;
+    } finally {
+      if (shouldClose) client.close();
+    }
+  }
+
+  Future<bool> updateRemoteProfile(UserProfile profile) async {
+    if (!isConfigured || _accessToken == null || _accessToken!.isEmpty) {
+      return false;
+    }
+    final decoded = await _sendJson(
+      method: 'PATCH',
+      uri: _uri('/api/v1/auth/profile'),
+      body: <String, dynamic>{
+        'khmer_name': profile.khmerName,
+        'english_name': profile.englishName,
+        'khmer_home_area': profile.khmerHomeArea,
+        'english_home_area': profile.englishHomeArea,
+        if (profile.homeProvinceCode != null &&
+            profile.homeProvinceCode!.trim().isNotEmpty)
+          'home_province_code': profile.homeProvinceCode!.trim()
+        else
+          'clear_home_province': true,
+      },
+    );
+    return decoded != null;
+  }
+
+  Future<AuthorityQueueSnapshot?> fetchAuthorityQueue({
+    String? provinceCode,
+  }) async {
+    if (!isConfigured) return null;
+    final query = <String, String>{
+      if (provinceCode != null && provinceCode.trim().isNotEmpty)
+        'province_code': provinceCode.trim(),
+    };
+    final decoded = await _sendJson(
+      method: 'GET',
+      uri: _uri('/api/v1/authority/queue', query.isEmpty ? null : query),
+    );
+    if (decoded == null) return null;
+    final rawItems = decoded['items'];
+    if (rawItems is! List) return null;
+    final items = rawItems
+        .whereType<Map<String, dynamic>>()
+        .map(CivicReport.fromJson)
+        .toList();
+    return AuthorityQueueSnapshot(
+      pendingCount: (decoded['pending_count'] as num?)?.toInt() ?? items.length,
+      criticalP5Count: (decoded['critical_p5_count'] as num?)?.toInt() ?? 0,
+      resolvedCount: (decoded['resolved_count'] as num?)?.toInt() ?? 0,
+      items: items,
+    );
+  }
+
+  Future<CivicReport?> dispatchAuthorityCrew({
+    required String reportId,
+    String crewCode = 'B-07',
+  }) async {
+    if (!isConfigured) return null;
+    final encodedId = Uri.encodeComponent(reportId);
+    final decoded = await _sendJson(
+      method: 'POST',
+      uri: _uri('/api/v1/authority/reports/$encodedId/dispatch'),
+      body: <String, dynamic>{'crew_code': crewCode},
+    );
+    if (decoded == null) return null;
+    return CivicReport.fromJson(decoded);
+  }
+
+  Future<CivicReport?> resolveAuthorityReport({
+    required String reportId,
+    String? crewCode,
+    String? afterPhotoBase64,
+    String fixedDurationKhmer = 'ជួសជុលរួចរាល់',
+    String fixedDurationEnglish = 'Fixed & verified',
+  }) async {
+    if (!isConfigured) return null;
+    final encodedId = Uri.encodeComponent(reportId);
+    final decoded = await _sendJson(
+      method: 'POST',
+      uri: _uri('/api/v1/authority/reports/$encodedId/resolve'),
+      body: <String, dynamic>{
+        if (crewCode != null && crewCode.trim().isNotEmpty)
+          'crew_code': crewCode.trim(),
+        if (afterPhotoBase64 != null && afterPhotoBase64.isNotEmpty)
+          'after_photo_base64': afterPhotoBase64,
+        'fixed_duration_khmer': fixedDurationKhmer,
+        'fixed_duration_english': fixedDurationEnglish,
+      },
+    );
+    if (decoded == null) return null;
+    return CivicReport.fromJson(decoded);
   }
 
   Future<List<CivicReport>?> fetchReportsViewport({
@@ -530,6 +964,7 @@ class CivicBackendApiService {
     required Uri uri,
     Map<String, dynamic>? body,
     bool includeAuth = true,
+    bool retryOnUnauthorized = true,
   }) async {
     var response = await _dispatch(
       client: client,
@@ -538,15 +973,23 @@ class CivicBackendApiService {
       headers: _headers(includeAuth: includeAuth),
       body: body,
     ).timeout(requestTimeout);
-    if (response.statusCode == 401 && includeAuth) {
+    if (response.statusCode == 401 && includeAuth && retryOnUnauthorized) {
       _accessToken = null;
       GuestAuthSession? refreshed;
       if (_refreshToken != null && _refreshToken!.isNotEmpty) {
         refreshed = await refreshSession();
       }
-      refreshed ??= await ensureGuestSession(
-        deviceId: deviceIdProvider?.call(),
-      );
+      if (refreshed == null) {
+        final allowGuestFallback = allowGuestFallbackProvider?.call() ?? true;
+        if (allowGuestFallback) {
+          refreshed = await ensureGuestSession(
+            deviceId: deviceIdProvider?.call(),
+          );
+        } else {
+          _refreshToken = null;
+          onSignedInSessionExpired?.call();
+        }
+      }
       if (refreshed != null) {
         response = await _dispatch(
           client: client,
@@ -565,6 +1008,7 @@ class CivicBackendApiService {
     required Uri uri,
     Map<String, dynamic>? body,
     bool includeAuth = true,
+    bool retryOnUnauthorized = true,
   }) async {
     final client = httpClient ?? http.Client();
     final shouldClose = httpClient == null;
@@ -575,6 +1019,7 @@ class CivicBackendApiService {
         uri: uri,
         body: body,
         includeAuth: includeAuth,
+        retryOnUnauthorized: retryOnUnauthorized,
       );
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return null;

@@ -3354,6 +3354,9 @@ void main() {
         await tester.tap(find.byKey(const Key('welcome-sign-in-btn')));
         await tester.pumpAndSettle();
 
+        await tester.tap(find.byKey(const Key('auth-tab-otp')));
+        await tester.pumpAndSettle();
+
         await tester.enterText(
           find.byKey(const Key('auth-phone-field')),
           '012 888 999',
@@ -3362,7 +3365,14 @@ void main() {
           find.byKey(const Key('auth-name-field')),
           'Dara Sok',
         );
-        await tester.tap(find.byKey(const Key('auth-submit-btn')));
+        final submitBtn = find.byKey(const Key('auth-submit-btn'));
+        await tester.scrollUntilVisible(
+          submitBtn,
+          120,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('auth-otp-field')), findsOneWidget);
@@ -3370,7 +3380,13 @@ void main() {
           find.byKey(const Key('auth-otp-field')),
           '123456',
         );
-        await tester.tap(find.byKey(const Key('auth-submit-btn')));
+        await tester.scrollUntilVisible(
+          submitBtn,
+          120,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
         await tester.pumpAndSettle();
 
         expect(find.byType(MainShell), findsOneWidget);

@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     rate_limit_citizen_ai_per_min: int = 30
     rate_limit_authority_ai_per_min: int = 120
     rate_limit_otp_per_10min: int = 5
+    rate_limit_auth_per_10min: int = 15
     ws_require_auth: bool = False
     ws_heartbeat_seconds: int = 30
 
@@ -80,6 +81,9 @@ class Settings(BaseSettings):
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
     twilio_verify_service_sid: str = ""
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = ""
 
     # CORS — includes live GitHub Pages PWA origin + local dev servers
     cors_origins: list[str] = Field(

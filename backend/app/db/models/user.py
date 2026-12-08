@@ -23,6 +23,9 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     email: Mapped[str | None] = mapped_column(
         sa.String(255), unique=True, nullable=True, index=True
     )
+    google_sub: Mapped[str | None] = mapped_column(
+        sa.String(128), unique=True, nullable=True, index=True
+    )
     password_hash: Mapped[str | None] = mapped_column(sa.String(255), nullable=True)
     totp_secret: Mapped[str | None] = mapped_column(sa.String(64), nullable=True)
     totp_enabled: Mapped[bool] = mapped_column(sa.Boolean, default=False, nullable=False)

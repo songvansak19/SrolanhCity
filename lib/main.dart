@@ -11,6 +11,7 @@ import 'ui/core/assistant/assistant_bubble_host.dart';
 import 'ui/core/assistant/assistant_scope.dart';
 import 'ui/core/report_scope.dart';
 import 'ui/core/theme.dart';
+import 'ui/features/shell/main_shell.dart';
 import 'ui/features/welcome/welcome_page.dart';
 
 void main() => runApp(const SrolanhCityApp());
@@ -35,6 +36,8 @@ class _SrolanhCityAppState extends State<SrolanhCityApp> {
   late final ReportRepository _repository;
   late final AssistantController _assistant;
   late final bool _ownsRepository;
+  late bool _isHydrated;
+  late bool _startInMainShell;
   ConnectivityService? _connectivity;
   StreamSubscription<bool>? _connectivitySub;
 
@@ -45,17 +48,34 @@ class _SrolanhCityAppState extends State<SrolanhCityApp> {
     if (widget._providedRepository != null) {
       _repository = widget._providedRepository!;
       _ownsRepository = false;
+      _isHydrated = true;
+      _startInMainShell = _repository.isSignedIn;
       _connectivity = widget.connectivityService;
     } else {
       _repository = ReportRepository(storage: const LocalStorageService());
       _ownsRepository = true;
+      _isHydrated = false;
+      _startInMainShell = false;
       _connectivity = widget.connectivityService ?? PlusConnectivityService();
-      unawaited(_repository.hydrate());
+      unawaited(_hydrateAndRoute());
     }
 
     final connectivity = _connectivity;
     if (connectivity != null) {
       unawaited(_initConnectivity(connectivity));
+    }
+  }
+
+  Future<void> _hydrateAndRoute() async {
+    try {
+      await _repository.hydrate();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _startInMainShell = _repository.isSignedIn;
+          _isHydrated = true;
+        });
+      }
     }
   }
 
@@ -82,6 +102,20 @@ class _SrolanhCityAppState extends State<SrolanhCityApp> {
 
   @override
   Widget build(BuildContext context) {
+    final Widget homeWidget;
+    if (!_isHydrated) {
+      homeWidget = const Scaffold(
+        backgroundColor: AppColors.paper,
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.teal),
+        ),
+      );
+    } else if (_startInMainShell) {
+      homeWidget = const MainShell();
+    } else {
+      homeWidget = const WelcomePage();
+    }
+
     return ReportScope(
       repository: _repository,
       child: AssistantScope(
@@ -95,7 +129,7 @@ class _SrolanhCityAppState extends State<SrolanhCityApp> {
           theme: buildSrolanhCityTheme(),
           builder: (context, child) =>
               Stack(children: [?child, const AssistantBubbleHost()]),
-          home: const WelcomePage(),
+          home: homeWidget,
         ),
       ),
     );

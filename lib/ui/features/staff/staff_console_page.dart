@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/models/report_models.dart';
@@ -25,6 +27,35 @@ class StaffConsolePage extends StatefulWidget {
 class _StaffConsolePageState extends State<StaffConsolePage> {
   String? _selectedReportId;
   String _search = '';
+  bool _refreshing = false;
+  bool _initialLoadTriggered = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialLoadTriggered) {
+      _initialLoadTriggered = true;
+      final repo = ReportScope.read(context);
+      if (repo.isAuthority && repo.isOnline && repo.apiService.isConfigured) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_refreshQueue());
+        });
+      }
+    }
+  }
+
+  Future<void> _refreshQueue() async {
+    if (_refreshing) return;
+    final repo = ReportScope.read(context);
+    setState(() => _refreshing = true);
+    try {
+      await repo.refreshAuthorityQueue();
+    } finally {
+      if (mounted) {
+        setState(() => _refreshing = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +99,22 @@ class _StaffConsolePageState extends State<StaffConsolePage> {
             fontSize: 16,
           ),
           actions: [
+            if (repo.isAuthority && repo.apiService.isConfigured)
+              IconButton(
+                key: const Key('staff-refresh-queue-btn'),
+                tooltip: tr.primary('ផ្ទុកទិន្នន័យឡើងវិញ', 'Refresh queue'),
+                icon: _refreshing
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.teal,
+                        ),
+                      )
+                    : const Icon(Icons.refresh_rounded),
+                onPressed: _refreshing ? null : () => unawaited(_refreshQueue()),
+              ),
             Padding(
               padding: const EdgeInsets.only(right: 14),
               child: Chip(
@@ -79,7 +126,12 @@ class _StaffConsolePageState extends State<StaffConsolePage> {
                   color: AppColors.success,
                 ),
                 label: Text(
-                  tr.primary('៣ នាក់អនឡាញ', '3 online'),
+                  repo.isAuthority
+                      ? (repo.authAgencyCode ??
+                            (repo.authRole == UserRole.ministryAdmin
+                                ? 'MINISTRY'
+                                : tr.primary('មន្ត្រី', 'STAFF')))
+                      : tr.primary('៣ នាក់អនឡាញ', '3 online'),
                   style: const TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,

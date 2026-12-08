@@ -308,12 +308,64 @@ class PriorityBreakdown {
   };
 }
 
+/// Authenticated RBAC role matching backend `UserRole`.
+enum UserRole {
+  guest('guest'),
+  citizen('citizen'),
+  agencyStaff('agency_staff'),
+  ministryAdmin('ministry_admin');
+
+  const UserRole(this.apiValue);
+
+  final String apiValue;
+
+  bool get isSignedIn => this != UserRole.guest;
+
+  bool get isAuthority =>
+      this == UserRole.agencyStaff || this == UserRole.ministryAdmin;
+
+  static UserRole fromApiValue(String? raw) {
+    final normalized = raw?.trim().toLowerCase();
+    for (final role in UserRole.values) {
+      if (role.apiValue == normalized || role.name.toLowerCase() == normalized) {
+        return role;
+      }
+    }
+    return UserRole.guest;
+  }
+}
+
+/// How the active user session authenticated.
+enum AuthProviderType {
+  guest('guest'),
+  password('password'),
+  phoneOtp('phone_otp'),
+  google('google'),
+  authority('authority');
+
+  const AuthProviderType(this.storageValue);
+
+  final String storageValue;
+
+  static AuthProviderType fromStorageValue(String? raw) {
+    final normalized = raw?.trim().toLowerCase();
+    for (final provider in AuthProviderType.values) {
+      if (provider.storageValue == normalized ||
+          provider.name.toLowerCase() == normalized) {
+        return provider;
+      }
+    }
+    return AuthProviderType.guest;
+  }
+}
+
 /// Editable citizen profile stored locally on-device.
 class UserProfile {
   const UserProfile({
     this.khmerName = 'ភ្ញៀវ',
     this.englishName = 'Guest',
     this.phoneNumber = '',
+    this.email = '',
     this.khmerHomeArea = '',
     this.englishHomeArea = '',
     this.homeProvinceCode,
@@ -323,6 +375,7 @@ class UserProfile {
   final String khmerName;
   final String englishName;
   final String phoneNumber;
+  final String email;
   final String khmerHomeArea;
   final String englishHomeArea;
   final String? homeProvinceCode;
@@ -381,10 +434,22 @@ class UserProfile {
     return '$prefix *** $suffix';
   }
 
+  /// Privacy-friendly masked email display (e.g., `d***@example.com`), or empty.
+  String get maskedEmail {
+    final trimmed = email.trim();
+    if (trimmed.isEmpty) return '';
+    final atIndex = trimmed.indexOf('@');
+    if (atIndex <= 1) return trimmed;
+    final prefix = trimmed.substring(0, atIndex >= 3 ? 2 : 1);
+    final domain = trimmed.substring(atIndex);
+    return '$prefix***$domain';
+  }
+
   UserProfile copyWith({
     String? khmerName,
     String? englishName,
     String? phoneNumber,
+    String? email,
     String? khmerHomeArea,
     String? englishHomeArea,
     String? homeProvinceCode,
@@ -396,6 +461,7 @@ class UserProfile {
       khmerName: khmerName ?? this.khmerName,
       englishName: englishName ?? this.englishName,
       phoneNumber: phoneNumber ?? this.phoneNumber,
+      email: email ?? this.email,
       khmerHomeArea: khmerHomeArea ?? this.khmerHomeArea,
       englishHomeArea: englishHomeArea ?? this.englishHomeArea,
       homeProvinceCode: clearHomeProvince
@@ -411,6 +477,7 @@ class UserProfile {
     'khmerName': khmerName,
     'englishName': englishName,
     'phoneNumber': phoneNumber,
+    if (email.isNotEmpty) 'email': email,
     'khmerHomeArea': khmerHomeArea,
     'englishHomeArea': englishHomeArea,
     'homeProvinceCode': homeProvinceCode,
@@ -421,6 +488,7 @@ class UserProfile {
     final khName = (json['khmerName'] as String?) ?? 'ភ្ញៀវ';
     final enName = (json['englishName'] as String?) ?? 'Guest';
     final phone = (json['phoneNumber'] as String?) ?? '';
+    final email = (json['email'] as String?) ?? '';
     final khArea = (json['khmerHomeArea'] as String?) ?? '';
     final enArea = (json['englishHomeArea'] as String?) ?? '';
     final avatar = json['avatarPhotoPath'] as String?;
@@ -437,6 +505,7 @@ class UserProfile {
       khmerName: khName,
       englishName: enName,
       phoneNumber: phone,
+      email: email,
       khmerHomeArea: khArea,
       englishHomeArea: enArea,
       homeProvinceCode: json['homeProvinceCode'] as String?,
