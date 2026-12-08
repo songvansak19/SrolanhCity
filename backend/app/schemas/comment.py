@@ -66,6 +66,7 @@ class CitizenCommentOut(BaseModel):
     is_current_user: bool = Field(default=False, alias="isCurrentUser")
     is_anonymous: bool = Field(default=True, alias="isAnonymous")
     author_name: str | None = Field(default=None, alias="authorName")
+    author_avatar_url: str | None = Field(default=None, alias="authorAvatarUrl")
     severity: int | None = Field(default=None, ge=1, le=5)
     voice_transcript: str | None = Field(default=None, alias="voiceTranscript")
     verification_tier: SupportVerificationTierEnum | None = Field(default=None, alias="supportTier")

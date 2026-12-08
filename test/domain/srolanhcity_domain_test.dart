@@ -2923,7 +2923,50 @@ void main() {
           .effectiveComments
           .last;
       expect(anonNote.authorName, isNull);
+      expect(anonNote.authorAvatarUrl, isNull);
       expect(anonNote.isAnonymous, isTrue);
+
+      // CitizenComment preserves authorAvatarUrl across JSON round-trip and hides it when anonymous
+      const avatarData = 'data:image/png;base64,AAAA';
+      guestRepo.updateProfile(
+        const UserProfile(
+          englishName: 'Dara Sok',
+          khmerName: 'តារា សុខ',
+          avatarPhotoPath: avatarData,
+        ),
+      );
+      final avatarNote = guestRepo
+          .addCitizenComment(
+            '#SC-20481',
+            text: 'Note with avatar',
+            isAnonymous: false,
+          )!
+          .effectiveComments
+          .last;
+      expect(avatarNote.authorAvatarUrl, equals(avatarData));
+      final avatarRoundTripped = CitizenComment.fromJson(avatarNote.toJson());
+      expect(avatarRoundTripped.authorAvatarUrl, equals(avatarData));
+
+      final snakeParsed = CitizenComment.fromJson({
+        'id': 'c-snake-1',
+        'text': 'Server note',
+        'createdAt': '2026-12-01T10:00:00Z',
+        'isAnonymous': false,
+        'author_avatar_url': 'https://cdn.example.com/a.jpg',
+      });
+      expect(
+        snakeParsed.authorAvatarUrl,
+        equals('https://cdn.example.com/a.jpg'),
+      );
+
+      final anonSnakeParsed = CitizenComment.fromJson({
+        'id': 'c-snake-anon',
+        'text': 'Hidden avatar note',
+        'createdAt': '2026-12-01T10:00:00Z',
+        'isAnonymous': true,
+        'author_avatar_url': 'https://cdn.example.com/a.jpg',
+      });
+      expect(anonSnakeParsed.authorAvatarUrl, isNull);
     });
 
     test('R3 & R4: reportCountForProvince excludes resolved when requested, and alert removal/clear/restore/hydrate never delete CivicReports', () async {

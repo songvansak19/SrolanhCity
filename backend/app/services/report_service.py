@@ -158,6 +158,11 @@ def report_to_response(
             is_current_user=(current_user_id is not None and c.user_id == current_user_id),
             is_anonymous=c.is_anonymous,
             author_name=c.author_name,
+            author_avatar_url=(
+                None
+                if c.is_anonymous
+                else (c.user.avatar_url if getattr(c, "user", None) is not None else None)
+            ),
             severity=c.severity,
             voice_transcript=c.voice_transcript,
             verification_tier=(

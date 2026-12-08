@@ -78,6 +78,18 @@ Future<void> writeLocalState(String fileName, Map<String, dynamic> data) async {
             copy['localPhotoPath'] = null;
           }
           copy['additionalLocalPhotoPaths'] = const <String>[];
+          final rawComments = copy['citizenComments'];
+          if (rawComments is List) {
+            copy['citizenComments'] = rawComments.map((c) {
+              if (c is! Map<String, dynamic>) return c;
+              final cCopy = Map<String, dynamic>.from(c);
+              final av = cCopy['authorAvatarUrl'] as String?;
+              if (av != null && av.startsWith('data:') && av.length > 40000) {
+                cCopy.remove('authorAvatarUrl');
+              }
+              return cCopy;
+            }).toList();
+          }
           return copy;
         }).toList();
       }

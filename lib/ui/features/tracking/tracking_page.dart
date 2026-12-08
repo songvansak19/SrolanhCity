@@ -23,6 +23,7 @@ import '../../core/widgets/bilingual_text.dart';
 import '../../core/widgets/live_time_text.dart';
 import '../../core/widgets/offline_sync_banner.dart';
 import '../../core/widgets/photo_lightbox_page.dart';
+import '../../core/widgets/platform_image.dart';
 import '../report/views/report_wizard_page.dart';
 import '../../core/widgets/priority_badge.dart';
 import '../../core/widgets/priority_donut_chart.dart';
@@ -1879,6 +1880,7 @@ class _CitizenCommentsCardState extends State<_CitizenCommentsCard> {
   static const int _commentPageStep = 10;
 
   int _visibleLimit = _initialCommentLimit;
+  bool _newestFirst = true;
   bool get _isExpanded => _visibleLimit > _initialCommentLimit;
   bool _isVerifyingCommentLocation = false;
   late final CommentTranslationService _translator =
@@ -1985,6 +1987,20 @@ class _CitizenCommentsCardState extends State<_CitizenCommentsCard> {
     }
     final num = index + 1;
     return tr.primary('ប្រជាពលរដ្ឋ #$num', 'Citizen #$num');
+  }
+
+  String? _resolveCommentAvatarPath(
+    CitizenComment comment,
+    UserProfile profile,
+  ) {
+    if (comment.isAnonymous) return null;
+    if (comment.isCurrentUser) {
+      final live = profile.avatarPhotoPath?.trim();
+      if (live != null && live.isNotEmpty) return live;
+    }
+    final stored = comment.authorAvatarUrl?.trim();
+    if (stored != null && stored.isNotEmpty) return stored;
+    return null;
   }
 
   Future<void> _openAddCommentSheet() async {
@@ -2206,9 +2222,12 @@ class _CitizenCommentsCardState extends State<_CitizenCommentsCard> {
             )
             .toList()
           ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    final visibleComments = comments.length <= _visibleLimit
-        ? comments
-        : comments.sublist(comments.length - _visibleLimit);
+    final sortedComments = _newestFirst
+        ? comments.reversed.toList(growable: false)
+        : comments;
+    final visibleComments = sortedComments.length <= _visibleLimit
+        ? sortedComments
+        : sortedComments.sublist(0, _visibleLimit);
     final hiddenCount = comments.length - visibleComments.length;
     final silentCount = report.silentSupporterCount;
 
@@ -2271,6 +2290,42 @@ class _CitizenCommentsCardState extends State<_CitizenCommentsCard> {
                 ),
             ],
           ),
+          if (comments.length > 1) ...[
+            const SizedBox(height: 6),
+            Row(
+              key: const Key('comment-sort-row'),
+              children: [
+                Icon(
+                  Icons.sort_rounded,
+                  size: 16,
+                  color: AppColors.tealDark,
+                  semanticLabel: tr.primary('តម្រៀបតាម', 'Sort by'),
+                ),
+                const SizedBox(width: 6),
+                _CommentSortChip(
+                  key: const Key('comment-sort-latest'),
+                  label: tr.primary('ថ្មីបំផុត', 'Latest'),
+                  selected: _newestFirst,
+                  onTap: () {
+                    if (_newestFirst) return;
+                    HapticFeedback.selectionClick();
+                    setState(() => _newestFirst = true);
+                  },
+                ),
+                const SizedBox(width: 6),
+                _CommentSortChip(
+                  key: const Key('comment-sort-oldest'),
+                  label: tr.primary('ចាស់បំផុត', 'Oldest'),
+                  selected: !_newestFirst,
+                  onTap: () {
+                    if (!_newestFirst) return;
+                    HapticFeedback.selectionClick();
+                    setState(() => _newestFirst = false);
+                  },
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 10),
           if (comments.isEmpty)
             Padding(
@@ -2308,8 +2363,12 @@ class _CitizenCommentsCardState extends State<_CitizenCommentsCard> {
                       comment: visibleComments[i],
                       authorLabel: _authorLabel(
                         visibleComments[i],
-                        i + 1,
+                        comments.indexOf(visibleComments[i]) + 1,
                         tr,
+                        repo.profile,
+                      ),
+                      authorAvatarPath: _resolveCommentAvatarPath(
+                        visibleComments[i],
                         repo.profile,
                       ),
                       tr: tr,
@@ -2512,11 +2571,63 @@ class _CitizenCommentsCardState extends State<_CitizenCommentsCard> {
   }
 }
 
+class _CommentSortChip extends StatelessWidget {
+  const _CommentSortChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      excludeSemantics: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: selected ? AppColors.teal : Colors.white,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: selected ? AppColors.teal : AppColors.inputBorder,
+                ),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : AppColors.ink,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CitizenCommentTile extends StatelessWidget {
   const _CitizenCommentTile({
     required this.comment,
     required this.authorLabel,
     required this.tr,
+    this.authorAvatarPath,
     this.translatedText,
     this.isTranslating = false,
     this.translationError,
@@ -2527,6 +2638,7 @@ class _CitizenCommentTile extends StatelessWidget {
   final CitizenComment comment;
   final String authorLabel;
   final Bilingual tr;
+  final String? authorAvatarPath;
   final String? translatedText;
   final bool isTranslating;
   final String? translationError;
@@ -2580,6 +2692,7 @@ class _CitizenCommentTile extends StatelessWidget {
         children: [
           ExcludeSemantics(
             child: Container(
+              key: Key('comment-avatar-${comment.id}'),
               width: 32,
               height: 32,
               decoration: BoxDecoration(
@@ -2594,15 +2707,44 @@ class _CitizenCommentTile extends StatelessWidget {
                       )
                     : null,
               ),
-              alignment: Alignment.center,
               child: comment.isAnonymous
-                  ? Icon(Icons.person_outline_rounded, size: 17, color: avatarFg)
-                  : Text(
-                      initial,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
+                  ? Center(
+                      child: Icon(
+                        Icons.person_outline_rounded,
+                        size: 17,
                         color: avatarFg,
+                      ),
+                    )
+                  : (authorAvatarPath != null &&
+                          authorAvatarPath!.trim().isNotEmpty)
+                  ? ClipOval(
+                      child: SizedBox.expand(
+                        child: buildLocalImageWidget(
+                          path: authorAvatarPath!.trim(),
+                          width: 32,
+                          height: 32,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Center(
+                            child: Text(
+                              initial,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: avatarFg,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : Center(
+                      child: Text(
+                        initial,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: avatarFg,
+                        ),
                       ),
                     ),
             ),

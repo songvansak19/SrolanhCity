@@ -424,6 +424,44 @@ async def test_auth_ownership_self_support_duplicates_and_rating_guards(
             await client.delete(f"/api/v1/reports/{enc_rid}/comments/{b_cid}", headers=headers_b)
         ).status_code == 200
 
+        # Non-anonymous comments include User.avatar_url; anonymous comments hide it
+        await client.patch(
+            "/api/v1/auth/profile",
+            headers=headers_b,
+            json={"avatar_url": "https://cdn.example.com/user-b.png"},
+        )
+        b_public_cmt = await client.post(
+            f"/api/v1/reports/{enc_rid}/comments",
+            headers=headers_b,
+            json={"text": "Public avatar note", "is_anonymous": False},
+        )
+        assert b_public_cmt.status_code == 201
+        assert b_public_cmt.json()["authorAvatarUrl"] == "https://cdn.example.com/user-b.png"
+
+        b_anon_cmt = await client.post(
+            f"/api/v1/reports/{enc_rid}/comments",
+            headers=headers_b,
+            json={"text": "Anonymous note", "is_anonymous": True},
+        )
+        assert b_anon_cmt.status_code == 201
+        assert b_anon_cmt.json()["authorAvatarUrl"] is None
+
+        listed_cmts = await client.get(f"/api/v1/reports/{enc_rid}/comments", headers=headers_a)
+        assert listed_cmts.status_code == 200
+        by_id = {item["id"]: item for item in listed_cmts.json()}
+        assert by_id[b_public_cmt.json()["id"]]["authorAvatarUrl"] == (
+            "https://cdn.example.com/user-b.png"
+        )
+        assert by_id[b_anon_cmt.json()["id"]]["authorAvatarUrl"] is None
+
+        detail_with_avatars = await client.get(f"/api/v1/reports/{enc_rid}", headers=headers_a)
+        assert detail_with_avatars.status_code == 200
+        detail_by_id = {item["id"]: item for item in detail_with_avatars.json()["citizenComments"]}
+        assert detail_by_id[b_public_cmt.json()["id"]]["authorAvatarUrl"] == (
+            "https://cdn.example.com/user-b.png"
+        )
+        assert detail_by_id[b_anon_cmt.json()["id"]]["authorAvatarUrl"] is None
+
         # Rating unresolved report fails (401 unauth, 409 unresolved), succeeds once resolved
         assert (
             await client.post(f"/api/v1/reports/{enc_rid}/rating", json={"rating": 5})

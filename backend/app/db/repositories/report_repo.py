@@ -4,10 +4,11 @@ from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.db.models.report import Report, ReportPhoto, ReportSupport
+from app.db.models.report import Report, ReportComment, ReportPhoto, ReportSupport
+from app.db.models.user import User
 from app.schemas.ai import IssueCategoryEnum
 from app.schemas.report import ReportStatusEnum
 from app.services.spatial import SpatialService
@@ -214,7 +215,9 @@ async def fetch_viewport_reports(
     stmt = (
         sa.select(Report)
         .options(
-            selectinload(Report.comments),
+            selectinload(Report.comments).options(
+                joinedload(ReportComment.user).load_only(User.id, User.avatar_url)
+            ),
             selectinload(Report.timeline_entries),
             selectinload(Report.photos),
         )
@@ -280,7 +283,9 @@ async def fetch_report_by_id(
     stmt = sa.select(Report).where(Report.id == report_id)
     if with_children:
         stmt = stmt.options(
-            selectinload(Report.comments),
+            selectinload(Report.comments).options(
+                joinedload(ReportComment.user).load_only(User.id, User.avatar_url)
+            ),
             selectinload(Report.timeline_entries),
             selectinload(Report.photos),
         )
@@ -295,7 +300,9 @@ async def fetch_report_by_client_id(
     stmt = (
         sa.select(Report)
         .options(
-            selectinload(Report.comments),
+            selectinload(Report.comments).options(
+                joinedload(ReportComment.user).load_only(User.id, User.avatar_url)
+            ),
             selectinload(Report.timeline_entries),
             selectinload(Report.photos),
         )

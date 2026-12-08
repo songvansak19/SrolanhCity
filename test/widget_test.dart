@@ -4243,6 +4243,155 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'TrackingPage renders citizen profile pictures in comments and hides them for anonymous notes',
+    (tester) async {
+      final baseReport = ReportRepository().findById('#SC-20519')!;
+      final seededReport = baseReport.copyWith(
+        citizenComments: [
+          CitizenComment(
+            id: 'c-other-avatar',
+            text: 'Other citizen with profile picture',
+            createdAt: DateTime(2026, 12, 1, 9, 0),
+            isOriginalReporter: false,
+            isCurrentUser: false,
+            isAnonymous: false,
+            authorName: 'Sokha Chan',
+            authorAvatarUrl: _testPhotoDataUri,
+          ),
+          CitizenComment(
+            id: 'c-own-avatar',
+            text: 'Current user non-anonymous note',
+            createdAt: DateTime(2026, 12, 1, 9, 5),
+            isOriginalReporter: false,
+            isCurrentUser: true,
+            isAnonymous: false,
+            authorName: 'Dara Sok',
+          ),
+          CitizenComment(
+            id: 'c-own-anon',
+            text: 'Current user anonymous note',
+            createdAt: DateTime(2026, 12, 1, 9, 10),
+            isOriginalReporter: false,
+            isCurrentUser: true,
+            isAnonymous: true,
+            authorAvatarUrl: _testPhotoDataUri,
+          ),
+        ],
+      );
+      final repo = ReportRepository(
+        initialSettings: const AppSettings(englishFirst: true),
+        initialProfile: const UserProfile(
+          englishName: 'Dara Sok',
+          khmerName: 'តារា សុខ',
+          avatarPhotoPath: _testPhotoDataUri,
+        ),
+        initialReports: [seededReport],
+      );
+
+      await tester.pumpWidget(
+        _wrapWithScope(repo, TrackingPage(reportId: seededReport.id)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('toggle-all-comments-btn')),
+        250,
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('toggle-all-comments-btn')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('toggle-all-comments-btn')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('comment-avatar-c-other-avatar')),
+          matching: find.byType(Image),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('comment-avatar-c-own-avatar')),
+          matching: find.byType(Image),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('comment-avatar-c-own-anon')),
+          matching: find.byType(Image),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('comment-avatar-c-own-anon')),
+          matching: find.byIcon(Icons.person_outline_rounded),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'TrackingPage comments sort Latest first by default and switch to Oldest first',
+    (tester) async {
+      final baseReport = ReportRepository().findById('#SC-20519')!;
+      CitizenComment note(String id, String text, int minute) => CitizenComment(
+        id: id,
+        text: text,
+        createdAt: DateTime(2026, 12, 1, 9, minute),
+        isAnonymous: true,
+      );
+      final seededReport = baseReport.copyWith(
+        citizenComments: [
+          note('c-sort-1', 'Sort note oldest', 0),
+          note('c-sort-2', 'Sort note middle', 10),
+          note('c-sort-3', 'Sort note newest', 20),
+        ],
+      );
+      final repo = ReportRepository(
+        initialSettings: const AppSettings(englishFirst: true),
+        initialReports: [seededReport],
+      );
+
+      await tester.pumpWidget(
+        _wrapWithScope(repo, TrackingPage(reportId: seededReport.id)),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('comment-sort-oldest')),
+        250,
+      );
+      await tester.ensureVisible(find.byKey(const Key('comment-sort-oldest')));
+      await tester.pumpAndSettle();
+
+      // Default: Latest first -> newest then middle (oldest hidden behind "view more")
+      expect(find.text('Sort note oldest'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Sort note newest')).dy,
+        lessThan(tester.getTopLeft(find.text('Sort note middle')).dy),
+      );
+
+      await tester.tap(find.byKey(const Key('comment-sort-oldest')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sort note newest'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Sort note oldest')).dy,
+        lessThan(tester.getTopLeft(find.text('Sort note middle')).dy),
+      );
+
+      await tester.tap(find.byKey(const Key('comment-sort-latest')));
+      await tester.pumpAndSettle();
+      expect(find.text('Sort note oldest'), findsNothing);
+      expect(find.text('Sort note newest'), findsOneWidget);
+    },
+  );
 }
 
 class _FakeLocationService extends LocationService {

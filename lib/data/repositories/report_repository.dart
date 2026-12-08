@@ -1772,6 +1772,7 @@ class ReportRepository extends ChangeNotifier {
         isCurrentUser: true,
         isAnonymous: isAnonymous,
         authorName: _resolveCommentAuthorName(isAnonymous: isAnonymous),
+        authorAvatarUrl: _resolveCommentAuthorAvatar(isAnonymous: isAnonymous),
         severity: clampedSeverity,
         voiceTranscript: voiceTranscript,
       );
@@ -1880,6 +1881,9 @@ class ReportRepository extends ChangeNotifier {
           isCurrentUser: true,
           isAnonymous: isAnonymous,
           authorName: _resolveCommentAuthorName(isAnonymous: isAnonymous),
+          authorAvatarUrl: _resolveCommentAuthorAvatar(
+            isAnonymous: isAnonymous,
+          ),
           severity: clampedSeverity,
           voiceTranscript: voiceTranscript,
         ),
@@ -2030,6 +2034,13 @@ class ReportRepository extends ChangeNotifier {
     return _profile.realDisplayName(englishFirst: _settings.englishFirst);
   }
 
+  String? _resolveCommentAuthorAvatar({required bool isAnonymous}) {
+    if (isAnonymous) return null;
+    final avatar = _profile.avatarPhotoPath?.trim();
+    if (avatar == null || avatar.isEmpty) return null;
+    return avatar;
+  }
+
   /// Appends a citizen field comment directly to a shared Master Incident
   /// (e.g., from TrackingPage "+ Add note"). Rejects blank input.
   CivicReport? addCitizenComment(
@@ -2058,6 +2069,9 @@ class ReportRepository extends ChangeNotifier {
       isCurrentUser: true,
       isAnonymous: effectiveAnonymous,
       authorName: _resolveCommentAuthorName(isAnonymous: effectiveAnonymous),
+      authorAvatarUrl: _resolveCommentAuthorAvatar(
+        isAnonymous: effectiveAnonymous,
+      ),
       supportTier: supportTier,
       supportAreaKhmer: supportAreaKhmer,
       supportAreaEnglish: supportAreaEnglish,
@@ -2682,7 +2696,17 @@ class ReportRepository extends ChangeNotifier {
     final idx = _reports.indexWhere((r) => r.id == targetReportId);
     if (idx != -1) {
       final report = _reports[idx];
-      final serverComment = created.copyWith(isCurrentUser: true);
+      final fallbackAvatar = _resolveCommentAuthorAvatar(
+        isAnonymous: created.isAnonymous,
+      );
+      final serverComment = created.copyWith(
+        isCurrentUser: true,
+        authorAvatarUrl:
+            (created.authorAvatarUrl != null &&
+                created.authorAvatarUrl!.trim().isNotEmpty)
+            ? created.authorAvatarUrl
+            : fallbackAvatar,
+      );
       final updatedComments = <CitizenComment>[];
       var replaced = false;
       for (final comment in report.citizenComments) {

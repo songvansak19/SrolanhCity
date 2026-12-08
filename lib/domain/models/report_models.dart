@@ -823,6 +823,7 @@ class CitizenComment {
     this.isCurrentUser = false,
     this.isAnonymous = false,
     this.authorName,
+    this.authorAvatarUrl,
     this.severity,
     this.voiceTranscript,
     this.supportTier,
@@ -838,6 +839,7 @@ class CitizenComment {
   final bool isCurrentUser;
   final bool isAnonymous;
   final String? authorName;
+  final String? authorAvatarUrl;
   final int? severity;
   final String? voiceTranscript;
   final SupportVerificationTier? supportTier;
@@ -857,6 +859,8 @@ class CitizenComment {
     bool? isCurrentUser,
     bool? isAnonymous,
     String? authorName,
+    String? authorAvatarUrl,
+    bool clearAuthorAvatarUrl = false,
     int? severity,
     String? voiceTranscript,
     SupportVerificationTier? supportTier,
@@ -872,6 +876,9 @@ class CitizenComment {
       isCurrentUser: isCurrentUser ?? this.isCurrentUser,
       isAnonymous: isAnonymous ?? this.isAnonymous,
       authorName: authorName ?? this.authorName,
+      authorAvatarUrl: clearAuthorAvatarUrl
+          ? null
+          : (authorAvatarUrl ?? this.authorAvatarUrl),
       severity: severity ?? this.severity,
       voiceTranscript: voiceTranscript ?? this.voiceTranscript,
       supportTier: supportTier ?? this.supportTier,
@@ -891,6 +898,10 @@ class CitizenComment {
     'isAnonymous': isAnonymous,
     if (authorName != null && authorName!.trim().isNotEmpty)
       'authorName': authorName!.trim(),
+    if (!isAnonymous &&
+        authorAvatarUrl != null &&
+        authorAvatarUrl!.trim().isNotEmpty)
+      'authorAvatarUrl': authorAvatarUrl!.trim(),
     if (severity != null) 'severity': severity,
     if (voiceTranscript != null) 'voiceTranscript': voiceTranscript,
     if (supportTier != null) 'supportTier': supportTier!.name,
@@ -904,6 +915,14 @@ class CitizenComment {
     final rawAuthor =
         ((json['authorName'] as String?) ?? (json['author_name'] as String?))
             ?.trim();
+    final rawAvatar =
+        ((json['authorAvatarUrl'] as String?) ??
+                (json['author_avatar_url'] as String?))
+            ?.trim();
+    final isAnon =
+        (json['isAnonymous'] as bool?) ??
+        (json['is_anonymous'] as bool?) ??
+        false;
     return CitizenComment(
       id: (json['id'] as String?) ?? 'c-legacy',
       text: (json['text'] as String?) ?? '',
@@ -920,12 +939,12 @@ class CitizenComment {
           (json['isCurrentUser'] as bool?) ??
           (json['is_current_user'] as bool?) ??
           false,
-      isAnonymous:
-          (json['isAnonymous'] as bool?) ??
-          (json['is_anonymous'] as bool?) ??
-          false,
+      isAnonymous: isAnon,
       authorName: (rawAuthor != null && rawAuthor.isNotEmpty)
           ? rawAuthor
+          : null,
+      authorAvatarUrl: (!isAnon && rawAvatar != null && rawAvatar.isNotEmpty)
+          ? rawAvatar
           : null,
       severity: (json['severity'] as num?)?.toInt(),
       voiceTranscript:

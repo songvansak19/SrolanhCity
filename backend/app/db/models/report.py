@@ -6,6 +6,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin, geom_point_column, utc_now
+from app.db.models.user import User
 
 
 class Report(TimestampMixin, Base):
@@ -170,6 +171,7 @@ class ReportComment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     support_reason_category: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
 
     report: Mapped[Report] = relationship(back_populates="comments")
+    user: Mapped[User | None] = relationship("User", lazy="noload")
 
 
 class ReportSupport(UUIDPrimaryKeyMixin, TimestampMixin, Base):

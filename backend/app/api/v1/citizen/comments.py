@@ -7,11 +7,13 @@ from uuid import uuid4
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.api.v1.citizen.auth import ensure_user_exists
 from app.api.v1.ws import report_ws_manager
 from app.core.auth import TokenClaims, UserRole, get_current_user, get_current_user_optional
 from app.db.models.report import Report, ReportComment
+from app.db.models.user import User
 from app.db.session import get_db
 from app.schemas.comment import (
     CitizenCommentOut,
@@ -37,7 +39,17 @@ def _to_comment_out(
     row: ReportComment,
     *,
     current_user_id: str | None = None,
+    author_avatar_url: str | None = None,
 ) -> CitizenCommentOut:
+    resolved_avatar = (
+        None
+        if row.is_anonymous
+        else (
+            author_avatar_url
+            if author_avatar_url is not None
+            else (row.user.avatar_url if getattr(row, "user", None) is not None else None)
+        )
+    )
     return CitizenCommentOut(
         id=row.id,
         text=row.text,
@@ -46,6 +58,7 @@ def _to_comment_out(
         is_current_user=(current_user_id is not None and row.user_id == current_user_id),
         is_anonymous=row.is_anonymous,
         author_name=row.author_name,
+        author_avatar_url=resolved_avatar,
         severity=row.severity,
         voice_transcript=row.voice_transcript,
         verification_tier=(
@@ -70,6 +83,7 @@ async def list_comments(
     """List citizen comments for a report ordered chronologically."""
     stmt = (
         sa.select(ReportComment)
+        .options(joinedload(ReportComment.user).load_only(User.id, User.avatar_url))
         .where(ReportComment.report_id == report_id)
         .order_by(ReportComment.created_at.asc())
     )
@@ -123,8 +137,11 @@ async def add_comment(
     )
     db.add(comment)
     await db.commit()
+    user_avatar: str | None = None
+    if uid and not payload.is_anonymous and not getattr(db, "is_stub", False):
+        user_avatar = await db.scalar(sa.select(User.avatar_url).where(User.id == uid))
     await report_ws_manager.broadcast_reports_updated()
-    return _to_comment_out(comment, current_user_id=uid)
+    return _to_comment_out(comment, current_user_id=uid, author_avatar_url=user_avatar)
 
 
 @router.delete("/{comment_id}", status_code=status.HTTP_200_OK)
