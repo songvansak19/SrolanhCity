@@ -53,6 +53,7 @@ class HomePromoBannerCarousel extends StatefulWidget {
     required this.onOpenMap,
     required this.onOpenAreaNews,
     required this.onOpenHotlines,
+    this.fullWidthCards = false,
   });
 
   final Bilingual tr;
@@ -60,6 +61,7 @@ class HomePromoBannerCarousel extends StatefulWidget {
   final VoidCallback onOpenMap;
   final VoidCallback onOpenAreaNews;
   final VoidCallback onOpenHotlines;
+  final bool fullWidthCards;
 
   @override
   State<HomePromoBannerCarousel> createState() =>
@@ -187,7 +189,9 @@ class _HomePromoBannerCarouselState extends State<HomePromoBannerCarousel> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final viewportFraction = constraints.maxWidth >= 600 ? 0.64 : 0.88;
+        final viewportFraction = widget.fullWidthCards
+            ? 1.0
+            : (constraints.maxWidth >= 600 ? 0.64 : 0.88);
         final controller = _ensureController(viewportFraction);
 
         return Column(

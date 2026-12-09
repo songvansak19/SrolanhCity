@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'widgets/motion.dart';
 
+/// Viewport width at which the wide desktop civic web dashboard activates.
+const double kDesktopWebBreakpoint = 960.0;
+
 /// Design tokens converted directly from SrolanhCity UX/UI Design Board
 /// (khmer-response-studio.lovable.app).
 abstract final class AppColors {

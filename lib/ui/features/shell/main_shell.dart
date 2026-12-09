@@ -7,6 +7,7 @@ import '../../core/report_scope.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/offline_sync_banner.dart';
+import '../../core/widgets/user_avatar.dart';
 import '../alerts/alerts_page.dart';
 import '../home/home_page.dart';
 import '../map/map_page.dart';
@@ -157,7 +158,38 @@ class _MainShellState extends State<MainShell> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        final isDesktop = constraints.maxWidth >= kDesktopWebBreakpoint;
         final isWide = constraints.maxWidth > _wideLayoutBreakpoint;
+
+        if (isDesktop) {
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: statusBarStyle,
+            child: Scaffold(
+              body: Row(
+                children: [
+                  _DesktopWebSidebar(
+                    selectedIndex: _index,
+                    unreadCount: unreadCount,
+                    tr: tr,
+                    profile: repo.profile,
+                    onSelectTab: _selectTab,
+                    onTapReport: () => _openReport(),
+                    onToggleLanguage: () {
+                      HapticFeedback.selectionClick();
+                      repo.updateSettings(
+                        repo.settings.copyWith(
+                          englishFirst: !repo.settings.englishFirst,
+                        ),
+                      );
+                    },
+                  ),
+                  const VerticalDivider(width: 1, color: AppColors.border),
+                  Expanded(child: buildBodyStack()),
+                ],
+              ),
+            ),
+          );
+        }
 
         if (isWide) {
           return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -461,6 +493,374 @@ class _NavSlot extends StatelessWidget {
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopWebSidebar extends StatelessWidget {
+  const _DesktopWebSidebar({
+    required this.selectedIndex,
+    required this.unreadCount,
+    required this.tr,
+    required this.profile,
+    required this.onSelectTab,
+    required this.onTapReport,
+    required this.onToggleLanguage,
+  });
+
+  final int selectedIndex;
+  final int unreadCount;
+  final Bilingual tr;
+  final UserProfile profile;
+  final ValueChanged<int> onSelectTab;
+  final VoidCallback onTapReport;
+  final VoidCallback onToggleLanguage;
+
+  @override
+  Widget build(BuildContext context) {
+    final displayName = tr.primary(profile.khmerName, profile.englishName);
+    final areaLabel = profile.hasHomeArea
+        ? tr.primary(profile.khmerHomeArea, profile.englishHomeArea)
+        : tr.primary('គណនីភ្ញៀវ', 'Guest account');
+
+    return Container(
+      key: const Key('desktop-web-sidebar'),
+      width: 248,
+      color: Colors.white,
+      child: SafeArea(
+        right: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      'assets/srolanhcity-logo.png',
+                      width: 38,
+                      height: 38,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        width: 38,
+                        height: 38,
+                        color: AppColors.tealSoft,
+                        child: const Icon(
+                          Icons.location_city_rounded,
+                          color: AppColors.teal,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr.primary('ស្រឡាញ់ទីក្រុង', 'SrolanhCity'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                        Text(
+                          tr.primary('ប្រព័ន្ធរាយការណ៍ពលរដ្ឋ', 'Civic Web'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: FilledButton.icon(
+                key: const Key('desktop-sidebar-report-btn'),
+                onPressed: onTapReport,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.teal,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.camera_alt_rounded, size: 18),
+                label: Text(
+                  tr.primary('រាយការណ៍បញ្ហា', 'Report Issue'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  _DesktopSidebarNavItem(
+                    key: const Key('desktop-nav-home'),
+                    icon: Icons.home_outlined,
+                    selectedIcon: Icons.home_rounded,
+                    label: tr.primary('ទំព័រដើម', 'Home'),
+                    selected: selectedIndex == 0,
+                    onTap: () => onSelectTab(0),
+                  ),
+                  const SizedBox(height: 4),
+                  _DesktopSidebarNavItem(
+                    key: const Key('desktop-nav-map'),
+                    icon: Icons.map_outlined,
+                    selectedIcon: Icons.map_rounded,
+                    label: tr.primary('ផែនទី', 'Map'),
+                    selected: selectedIndex == 1,
+                    onTap: () => onSelectTab(1),
+                  ),
+                  const SizedBox(height: 4),
+                  _DesktopSidebarNavItem(
+                    key: const Key('desktop-nav-alerts'),
+                    icon: Icons.notifications_outlined,
+                    selectedIcon: Icons.notifications_rounded,
+                    label: tr.primary('ដំណឹង', 'Alerts'),
+                    selected: selectedIndex == 2,
+                    badgeCount: unreadCount,
+                    onTap: () => onSelectTab(2),
+                  ),
+                  const SizedBox(height: 4),
+                  _DesktopSidebarNavItem(
+                    key: const Key('desktop-nav-profile'),
+                    icon: Icons.person_outline_rounded,
+                    selectedIcon: Icons.person_rounded,
+                    label: tr.primary('គណនី', 'Profile'),
+                    selected: selectedIndex == 3,
+                    onTap: () => onSelectTab(3),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Semantics(
+                    button: true,
+                    excludeSemantics: true,
+                    label: tr.primary('ប្តូរភាសា', 'Switch language'),
+                    child: InkWell(
+                      key: const Key('desktop-sidebar-lang-btn'),
+                      onTap: onToggleLanguage,
+                      borderRadius: BorderRadius.circular(12),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.language,
+                                size: 18,
+                                color: AppColors.teal,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  tr.englishFirst
+                                      ? 'English · ខ្មែរ'
+                                      : 'ភាសាខ្មែរ · EN',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.ink,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Semantics(
+                    button: true,
+                    excludeSemantics: true,
+                    label: displayName,
+                    child: InkWell(
+                      key: const Key('desktop-sidebar-user-card'),
+                      onTap: () => onSelectTab(3),
+                      borderRadius: BorderRadius.circular(14),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 52),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            children: [
+                              UserAvatar(profile: profile, radius: 17),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      displayName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.ink,
+                                      ),
+                                    ),
+                                    Text(
+                                      areaLabel,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                                color: AppColors.muted,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopSidebarNavItem extends StatelessWidget {
+  const _DesktopSidebarNavItem({
+    super.key,
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.badgeCount = 0,
+  });
+
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final int badgeCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppColors.tealDark : AppColors.ink;
+    return Semantics(
+      button: true,
+      selected: selected,
+      excludeSemantics: true,
+      label: badgeCount > 0 ? '$label ($badgeCount)' : label,
+      child: Material(
+        color: selected ? AppColors.tealSoft : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    selected ? selectedIcon : icon,
+                    size: 20,
+                    color: selected ? AppColors.teal : AppColors.muted,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight:
+                            selected ? FontWeight.w800 : FontWeight.w600,
+                        color: fg,
+                      ),
+                    ),
+                  ),
+                  if (badgeCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.saffron,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '$badgeCount',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.saffronInk,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

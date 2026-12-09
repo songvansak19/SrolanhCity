@@ -480,196 +480,376 @@ class _AuthPageState extends State<AuthPage> {
                 child: AtmosphericTopBackdrop(showSaffronBloom: false),
               ),
               Scrollbar(
-                child: SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    topInset + 10,
-                    20,
-                    bottomInset,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 480),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Top Navigation + Language Toggle
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              if (canPop)
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: AppColors.inputBorder,
-                                    ),
-                                    boxShadow: AppColors.cardShadow,
-                                  ),
-                                  child: IconButton(
-                                    tooltip: tr.primary('ត្រឡប់', 'Back'),
-                                    icon: const Icon(
-                                      Icons.arrow_back,
-                                      color: AppColors.ink,
-                                    ),
-                                    onPressed: () {
-                                      if (_googleSubmitting) {
-                                        repo.cancelPendingGoogleSignIn();
-                                      }
-                                      Navigator.pop(context);
-                                    },
-                                  ),
-                                )
-                              else
-                                const SizedBox(width: 48, height: 48),
-                              ActionChip(
-                                tooltip: tr.primary(
-                                  'ប្តូរភាសា',
-                                  'Switch language',
-                                ),
-                                backgroundColor: Colors.white,
-                                side: const BorderSide(
-                                  color: AppColors.inputBorder,
-                                ),
-                                avatar: const Icon(
-                                  Icons.language,
-                                  size: 16,
-                                  color: AppColors.teal,
-                                ),
-                                label: Text(
-                                  repo.settings.englishFirst
-                                      ? 'EN · ខ្មែរ'
-                                      : 'ខ្មែរ · EN',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
-                                    color: AppColors.ink,
-                                  ),
-                                ),
-                                onPressed: () {
-                                  HapticFeedback.selectionClick();
-                                  repo.updateSettings(
-                                    repo.settings.copyWith(
-                                      englishFirst:
-                                          !repo.settings.englishFirst,
-                                    ),
-                                  );
-                                },
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-
-                          // Branded Header
-                          Center(
-                            child: Container(
-                              width: 64,
-                              height: 64,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: AppColors.border),
-                                boxShadow: AppColors.cardShadow,
-                              ),
-                              child: Icon(
-                                _audience == AuthAudience.authority
-                                    ? Icons.admin_panel_settings_outlined
-                                    : Icons.verified_user_rounded,
-                                size: 32,
-                                color: AppColors.teal,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              _audience == AuthAudience.authority
-                                  ? tr.primary(
-                                      'ចូលផ្ទាំងមន្ត្រីអាជ្ញាធរ',
-                                      'Authority Staff Portal',
-                                    )
-                                  : tr.primary(
-                                      'គណនី SrolanhCity',
-                                      'SrolanhCity Account',
-                                    ),
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.ink,
-                                  ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            _audience == AuthAudience.authority
-                                ? tr.primary(
-                                    'សម្រាប់មន្ត្រីស្ថាប័ន និងក្រសួងដើម្បីពិនិត្យ និងចាត់ក្រុមជួសជុល',
-                                    'Official sign-in for agency officers & ministry admins to dispatch and verify repairs.',
-                                  )
-                                : tr.primary(
-                                    'រក្សាទុករបាយការណ៍ និងតាមដានការជួសជុលនៅគ្រប់ឧបករណ៍របស់អ្នក',
-                                    'Back up your civic reports and track repair progress across your devices.',
-                                  ),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: AppColors.muted,
-                              fontSize: 13.5,
-                              height: 1.42,
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-
-                          // Audience Switcher: Citizen vs Authority Staff
-                          _AccessiblePillToggle<AuthAudience>(
-                            selected: _audience,
-                            onSelected: _switchAudience,
-                            items: [
-                              _PillToggleItem(
-                                key: const Key('auth-audience-citizen'),
-                                value: AuthAudience.citizen,
-                                icon: Icons.person_outline_rounded,
-                                label: tr.primary('ពលរដ្ឋ', 'Citizen'),
-                              ),
-                              _PillToggleItem(
-                                key: const Key('auth-audience-authority'),
-                                value: AuthAudience.authority,
-                                icon: Icons.shield_outlined,
-                                label: tr.primary(
-                                  'មន្ត្រីអាជ្ញាធរ',
-                                  'Authority Staff',
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-
-                          // Main Authentication Surface Card
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isDesktop =
+                        constraints.maxWidth >= kDesktopWebBreakpoint;
+                    final topBar = Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        if (canPop)
                           Container(
-                            padding: const EdgeInsets.all(20),
                             decoration: BoxDecoration(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(color: AppColors.border),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: AppColors.inputBorder),
                               boxShadow: AppColors.cardShadow,
                             ),
-                            child: _audience == AuthAudience.citizen
-                                ? _buildCitizenContent(repo, tr)
-                                : _buildAuthorityContent(tr),
+                            child: IconButton(
+                              tooltip: tr.primary('ត្រឡប់', 'Back'),
+                              icon: const Icon(
+                                Icons.arrow_back,
+                                color: AppColors.ink,
+                              ),
+                              onPressed: () {
+                                if (_googleSubmitting) {
+                                  repo.cancelPendingGoogleSignIn();
+                                }
+                                Navigator.pop(context);
+                              },
+                            ),
+                          )
+                        else
+                          const SizedBox(width: 48, height: 48),
+                        ActionChip(
+                          tooltip: tr.primary('ប្តូរភាសា', 'Switch language'),
+                          backgroundColor: Colors.white,
+                          side: const BorderSide(color: AppColors.inputBorder),
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          avatar: const Icon(
+                            Icons.language,
+                            size: 16,
+                            color: AppColors.teal,
                           ),
+                          label: Text(
+                            repo.settings.englishFirst
+                                ? 'EN · ខ្មែរ'
+                                : 'ខ្មែរ · EN',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            repo.updateSettings(
+                              repo.settings.copyWith(
+                                englishFirst: !repo.settings.englishFirst,
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    );
 
-                          if (_audience == AuthAudience.citizen) ...[
-                            const SizedBox(height: 16),
-                            _buildSocialAndGuestSection(repo, tr),
-                          ],
-                        ],
+                    final audienceSwitcher = _AccessiblePillToggle<AuthAudience>(
+                      selected: _audience,
+                      onSelected: _switchAudience,
+                      items: [
+                        _PillToggleItem(
+                          key: const Key('auth-audience-citizen'),
+                          value: AuthAudience.citizen,
+                          icon: Icons.person_outline_rounded,
+                          label: tr.primary('ពលរដ្ឋ', 'Citizen'),
+                        ),
+                        _PillToggleItem(
+                          key: const Key('auth-audience-authority'),
+                          value: AuthAudience.authority,
+                          icon: Icons.shield_outlined,
+                          label: tr.primary(
+                            'មន្ត្រីអាជ្ញាធរ',
+                            'Authority Staff',
+                          ),
+                        ),
+                      ],
+                    );
+
+                    final surfaceCard = Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppColors.border),
+                        boxShadow: AppColors.cardShadow,
                       ),
-                    ),
-                  ),
+                      child: _audience == AuthAudience.citizen
+                          ? _buildCitizenContent(repo, tr)
+                          : _buildAuthorityContent(tr),
+                    );
+
+                    if (isDesktop) {
+                      return SingleChildScrollView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: EdgeInsets.fromLTRB(
+                          32,
+                          topInset + 16,
+                          32,
+                          bottomInset,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight:
+                                (constraints.maxHeight -
+                                        topInset -
+                                        16 -
+                                        bottomInset)
+                                    .clamp(0.0, double.infinity),
+                          ),
+                          child: Center(
+                            child: ConstrainedBox(
+                              key: const Key('auth-desktop-split'),
+                              constraints: const BoxConstraints(maxWidth: 1040),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  topBar,
+                                  const SizedBox(height: 18),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        flex: 5,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(30),
+                                          decoration: BoxDecoration(
+                                            gradient: AppColors.heroGradient,
+                                            borderRadius:
+                                                BorderRadius.circular(28),
+                                            boxShadow: AppColors.fabShadow,
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Container(
+                                                padding: const EdgeInsets.all(
+                                                  10,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white,
+                                                  borderRadius:
+                                                      BorderRadius.circular(18),
+                                                ),
+                                                child: Image.asset(
+                                                  'assets/srolanhcity-logo.png',
+                                                  width: 48,
+                                                  height: 48,
+                                                  fit: BoxFit.contain,
+                                                  errorBuilder: (_, _, _) =>
+                                                      Icon(
+                                                        _audience ==
+                                                                AuthAudience
+                                                                    .authority
+                                                            ? Icons
+                                                                  .admin_panel_settings_outlined
+                                                            : Icons
+                                                                  .verified_user_rounded,
+                                                        size: 30,
+                                                        color: AppColors.teal,
+                                                      ),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 20),
+                                              Semantics(
+                                                header: true,
+                                                child: Text(
+                                                  _audience ==
+                                                          AuthAudience.authority
+                                                      ? tr.primary(
+                                                          'ចូលផ្ទាំងមន្ត្រីអាជ្ញាធរ',
+                                                          'Authority Staff Portal',
+                                                        )
+                                                      : tr.primary(
+                                                          'គណនី SrolanhCity',
+                                                          'SrolanhCity Account',
+                                                        ),
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 26,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 8),
+                                              Text(
+                                                _audience ==
+                                                        AuthAudience.authority
+                                                    ? tr.primary(
+                                                        'សម្រាប់មន្ត្រីស្ថាប័ន និងក្រសួងដើម្បីពិនិត្យ និងចាត់ក្រុមជួសជុល',
+                                                        'Official sign-in for agency officers & ministry admins to dispatch and verify repairs.',
+                                                      )
+                                                    : tr.primary(
+                                                        'រក្សាទុករបាយការណ៍ និងតាមដានការជួសជុលនៅគ្រប់ឧបករណ៍របស់អ្នក',
+                                                        'Back up your civic reports and track repair progress across your devices.',
+                                                      ),
+                                                style: TextStyle(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.88),
+                                                  fontSize: 14,
+                                                  height: 1.55,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 24),
+                                              _DesktopAuthAssuranceRow(
+                                                icon: Icons
+                                                    .photo_filter_outlined,
+                                                text: tr.primary(
+                                                  'លុបទិន្នន័យ EXIF រូបថតដោយស្វ័យប្រវត្តិ',
+                                                  'Automatic camera EXIF stripping on upload',
+                                                ),
+                                              ),
+                                              const SizedBox(height: 12),
+                                              _DesktopAuthAssuranceRow(
+                                                icon: Icons.public_off_outlined,
+                                                text: tr.primary(
+                                                  'ផែនទីសាធារណៈមិនបង្ហាញលេខទូរស័ព្ទ ឬអត្តសញ្ញាណឡើយ',
+                                                  'Public map pins never expose personal contact details',
+                                                ),
+                                              ),
+                                              const SizedBox(height: 12),
+                                              _DesktopAuthAssuranceRow(
+                                                icon: Icons.devices_rounded,
+                                                text: tr.primary(
+                                                  'ធ្វើសមកាលកម្មទិន្នន័យរវាងគេហទំព័រ និងទូរស័ព្ទ',
+                                                  'Synced seamlessly across Web & Android',
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 28),
+                                      Expanded(
+                                        flex: 6,
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            audienceSwitcher,
+                                            const SizedBox(height: 16),
+                                            surfaceCard,
+                                            if (_audience ==
+                                                AuthAudience.citizen) ...[
+                                              const SizedBox(height: 16),
+                                              _buildSocialAndGuestSection(
+                                                repo,
+                                                tr,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    return SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.fromLTRB(
+                        20,
+                        topInset + 10,
+                        20,
+                        bottomInset,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 480),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              topBar,
+                              const SizedBox(height: 14),
+
+                              // Branded Header
+                              Center(
+                                child: Container(
+                                  width: 64,
+                                  height: 64,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: AppColors.border),
+                                    boxShadow: AppColors.cardShadow,
+                                  ),
+                                  child: Icon(
+                                    _audience == AuthAudience.authority
+                                        ? Icons.admin_panel_settings_outlined
+                                        : Icons.verified_user_rounded,
+                                    size: 32,
+                                    color: AppColors.teal,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  _audience == AuthAudience.authority
+                                      ? tr.primary(
+                                          'ចូលផ្ទាំងមន្ត្រីអាជ្ញាធរ',
+                                          'Authority Staff Portal',
+                                        )
+                                      : tr.primary(
+                                          'គណនី SrolanhCity',
+                                          'SrolanhCity Account',
+                                        ),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.ink,
+                                      ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                _audience == AuthAudience.authority
+                                    ? tr.primary(
+                                        'សម្រាប់មន្ត្រីស្ថាប័ន និងក្រសួងដើម្បីពិនិត្យ និងចាត់ក្រុមជួសជុល',
+                                        'Official sign-in for agency officers & ministry admins to dispatch and verify repairs.',
+                                      )
+                                    : tr.primary(
+                                        'រក្សាទុករបាយការណ៍ និងតាមដានការជួសជុលនៅគ្រប់ឧបករណ៍របស់អ្នក',
+                                        'Back up your civic reports and track repair progress across your devices.',
+                                      ),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: AppColors.muted,
+                                  fontSize: 13.5,
+                                  height: 1.42,
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+
+                              // Audience Switcher: Citizen vs Authority Staff
+                              audienceSwitcher,
+                              const SizedBox(height: 16),
+
+                              // Main Authentication Surface Card
+                              surfaceCard,
+
+                              if (_audience == AuthAudience.citizen) ...[
+                                const SizedBox(height: 16),
+                                _buildSocialAndGuestSection(repo, tr),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ],
@@ -1516,6 +1696,46 @@ class _PillSegmentButton<T> extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DesktopAuthAssuranceRow extends StatelessWidget {
+  const _DesktopAuthAssuranceRow({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 16, color: Colors.white),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              text,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.94),
+                fontSize: 13,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

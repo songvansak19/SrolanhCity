@@ -529,354 +529,509 @@ class _TrackingPageState extends State<TrackingPage> {
     final repo = ReportScope.read(context);
     const emojis = ['😞', '😐', '🙂', '😀', '🤩'];
 
+    final mediaCompareSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: SegmentedButton<bool>(
+            key: const Key('before-after-mode-toggle'),
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: [
+              ButtonSegment(
+                value: false,
+                icon: const Icon(Icons.view_column_outlined, size: 16),
+                label: Text(
+                  tr.primary('ទន្ទឹមគ្នា', 'Side-by-side'),
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+              ),
+              ButtonSegment(
+                value: true,
+                icon: const Icon(Icons.compare_arrows_rounded, size: 16),
+                label: Text(
+                  tr.primary('អូសប្រៀបធៀប', 'Compare slider'),
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+              ),
+            ],
+            selected: {_useCompareSlider},
+            onSelectionChanged: (selection) {
+              HapticFeedback.selectionClick();
+              setState(() => _useCompareSlider = selection.first);
+            },
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (_useCompareSlider)
+          BeforeAfterSlider(
+            category: report.category,
+            beforeLabel: tr.paired('មុន', 'Before'),
+            afterLabel: tr.paired('ក្រោយ', 'After'),
+            beforeDate: report.beforeDateLabel,
+            afterDate: report.afterDateLabel,
+            beforeLocalPath: report.localPhotoPath,
+            beforeAssetPath: report.photoAssetPath,
+            afterAssetPath: report.resolvedAfterAssetPath,
+          )
+        else
+          Row(
+            children: [
+              Expanded(
+                child: _BeforeAfterPhotoCard(
+                  category: report.category,
+                  localPhotoPath: report.localPhotoPath,
+                  assetPath: report.photoAssetPath,
+                  badgeLabel: tr.paired('មុន', 'Before'),
+                  dateLabel: report.beforeDateLabel,
+                  onTap: report.hasPhoto
+                      ? () => PhotoLightboxPage.open(
+                          context,
+                          category: report.category,
+                          bilingual: tr,
+                          localPhotoPath: report.localPhotoPath,
+                          assetPath: report.photoAssetPath,
+                          title: tr.paired('មុន', 'Before'),
+                          subtitle: '${report.id} · ${report.beforeDateLabel}',
+                        )
+                      : null,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _BeforeAfterPhotoCard(
+                  category: report.category,
+                  assetPath:
+                      report.resolvedAfterAssetPath ??
+                      'assets/pothole-after.jpg',
+                  badgeLabel: tr.paired('ក្រោយ', 'After'),
+                  dateLabel: report.afterDateLabel,
+                  onTap: () => PhotoLightboxPage.open(
+                    context,
+                    category: report.category,
+                    bilingual: tr,
+                    assetPath:
+                        report.resolvedAfterAssetPath ??
+                        'assets/pothole-after.jpg',
+                    title: tr.paired('ក្រោយ', 'After'),
+                    subtitle: '${report.id} · ${report.afterDateLabel}',
+                  ),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+
+    final crewVerificationCard = Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.successSoft,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.success.withValues(alpha: 0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const CircleAvatar(
+                radius: 18,
+                backgroundColor: AppColors.success,
+                child: Icon(Icons.check_rounded, color: Colors.white, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    BilingualText(
+                      bilingual: tr,
+                      khmer: report.fixedDurationKhmer,
+                      english: report.fixedDurationEnglish,
+                      fontSize: 15,
+                      color: AppColors.ink,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      tr.primary(
+                        'ថតដោយ ក្រុម ${report.crewCode ?? 'B-07'} · ${report.khmerAgency}',
+                        'Photo by crew ${report.crewCode ?? 'B-07'} · ${report.englishAgency}',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          _buildReportDescriptionSection(report, tr),
+        ],
+      ),
+    );
+
+    final ratingCard = Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppColors.cardShadow,
+      ),
+      child: Column(
+        children: [
+          BilingualText(
+            bilingual: tr,
+            khmer: 'តើអ្នកពេញចិត្តទេ?',
+            english: 'Are you happy with the repair?',
+            fontSize: 15,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            textAlign: TextAlign.center,
+            isHeader: true,
+          ),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (var i = 0; i < emojis.length; i++)
+                _EmojiRatingButton(
+                  emoji: emojis[i],
+                  ratingValue: i + 1,
+                  selected: report.citizenRating == i + 1,
+                  tr: tr,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    repo.rateResolvedReport(report.id, i + 1);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        duration: const Duration(seconds: 2),
+                        content: Text(
+                          tr.primary(
+                            'អរគុណសម្រាប់ការវាយតម្លៃ (${i + 1}/5) ${emojis[i]}',
+                            'Thank you for rating this repair (${i + 1}/5) ${emojis[i]}',
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final commentsCard = _CitizenCommentsCard(
+      report: report,
+      tr: tr,
+      allowAddNote: false,
+      isOwnReport:
+          report.createdByCurrentUser ||
+          (report.isMine && !report.joinedByCurrentUser),
+      locationService: widget.locationService,
+      geocodingService: widget.geocodingService,
+      translationService: widget.translationService,
+    );
+
+    final mapButton = OutlinedButton.icon(
+      key: const Key('resolved-view-map-btn'),
+      onPressed: () => Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => MapPage(focusedReportId: report.id),
+        ),
+      ),
+      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50)),
+      icon: const Icon(Icons.map_outlined, size: 18),
+      label: Text(
+        tr.primary('មើលទីតាំងលើផែនទី', 'View location on map'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+
+    final shareButton = FilledButton.icon(
+      onPressed: () => _shareResolvedReport(report, tr),
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
+      icon: const Icon(Icons.share_outlined, size: 18),
+      label: Text(
+        tr.primary('ចែករំលែកដំណឹងល្អ', 'Share good news'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
-                  child: Row(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isDesktop = constraints.maxWidth >= kDesktopWebBreakpoint;
+            if (isDesktop) {
+              return Center(
+                child: ConstrainedBox(
+                  key: const Key('tracking-resolved-desktop-split'),
+                  constraints: const BoxConstraints(maxWidth: 1180),
+                  child: Column(
                     children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: AppColors.cardShadow,
-                        ),
-                        child: IconButton(
-                          tooltip: tr.primary('ត្រឡប់', 'Back'),
-                          icon: const Icon(Icons.arrow_back),
-                          onPressed: () => Navigator.pop(context),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: BilingualText(
-                          bilingual: tr,
-                          khmer: 'បានដោះស្រាយ ✓',
-                          english: 'Problem solved',
-                          fontSize: 18,
-                        ),
-                      ),
-                      Text(
-                        report.id,
-                        style: AppFonts.displayStyle(
-                          fontSize: 12.5,
-                          color: AppColors.muted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: repo.refreshFromBackend,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
-                      children: [
-                        // View Switcher: Side-by-Side vs Interactive Compare Slider
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: SegmentedButton<bool>(
-                            key: const Key('before-after-mode-toggle'),
-                            showSelectedIcon: false,
-                            style: const ButtonStyle(
-                              visualDensity: VisualDensity.compact,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
+                        child: Row(
+                          children: [
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppColors.inputBorder),
+                                boxShadow: AppColors.cardShadow,
+                              ),
+                              child: IconButton(
+                                tooltip: tr.primary('ត្រឡប់', 'Back'),
+                                icon: const Icon(Icons.arrow_back),
+                                onPressed: () => Navigator.pop(context),
+                              ),
                             ),
-                            segments: [
-                              ButtonSegment(
-                                value: false,
-                                icon: const Icon(
-                                  Icons.view_column_outlined,
-                                  size: 16,
-                                ),
-                                label: Text(
-                                  tr.primary('ទន្ទឹមគ្នា', 'Side-by-side'),
-                                  style: const TextStyle(fontSize: 11.5),
-                                ),
-                              ),
-                              ButtonSegment(
-                                value: true,
-                                icon: const Icon(
-                                  Icons.compare_arrows_rounded,
-                                  size: 16,
-                                ),
-                                label: Text(
-                                  tr.primary('អូសប្រៀបធៀប', 'Compare slider'),
-                                  style: const TextStyle(fontSize: 11.5),
-                                ),
-                              ),
-                            ],
-                            selected: {_useCompareSlider},
-                            onSelectionChanged: (selection) {
-                              HapticFeedback.selectionClick();
-                              setState(
-                                () => _useCompareSlider = selection.first,
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-
-                        if (_useCompareSlider)
-                          BeforeAfterSlider(
-                            category: report.category,
-                            beforeLabel: tr.paired('មុន', 'Before'),
-                            afterLabel: tr.paired('ក្រោយ', 'After'),
-                            beforeDate: report.beforeDateLabel,
-                            afterDate: report.afterDateLabel,
-                            beforeLocalPath: report.localPhotoPath,
-                            beforeAssetPath: report.photoAssetPath,
-                            afterAssetPath: report.resolvedAfterAssetPath,
-                          )
-                        else
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _BeforeAfterPhotoCard(
-                                  category: report.category,
-                                  localPhotoPath: report.localPhotoPath,
-                                  assetPath: report.photoAssetPath,
-                                  badgeLabel: tr.paired('មុន', 'Before'),
-                                  dateLabel: report.beforeDateLabel,
-                                  onTap: report.hasPhoto
-                                      ? () => PhotoLightboxPage.open(
-                                          context,
-                                          category: report.category,
-                                          bilingual: tr,
-                                          localPhotoPath: report.localPhotoPath,
-                                          assetPath: report.photoAssetPath,
-                                          title: tr.paired('មុន', 'Before'),
-                                          subtitle:
-                                              '${report.id} · ${report.beforeDateLabel}',
-                                        )
-                                      : null,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _BeforeAfterPhotoCard(
-                                  category: report.category,
-                                  assetPath:
-                                      report.resolvedAfterAssetPath ??
-                                      'assets/pothole-after.jpg',
-                                  badgeLabel: tr.paired('ក្រោយ', 'After'),
-                                  dateLabel: report.afterDateLabel,
-                                  onTap: () => PhotoLightboxPage.open(
-                                    context,
-                                    category: report.category,
-                                    bilingual: tr,
-                                    assetPath:
-                                        report.resolvedAfterAssetPath ??
-                                        'assets/pothole-after.jpg',
-                                    title: tr.paired('ក្រោយ', 'After'),
-                                    subtitle:
-                                        '${report.id} · ${report.afterDateLabel}',
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        const SizedBox(height: 16),
-
-                        // Soft Green Crew Verification Card
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: AppColors.successSoft,
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(
-                              color: AppColors.success.withValues(alpha: 0.28),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const CircleAvatar(
-                                    radius: 18,
-                                    backgroundColor: AppColors.success,
-                                    child: Icon(
-                                      Icons.check_rounded,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        BilingualText(
-                                          bilingual: tr,
-                                          khmer: report.fixedDurationKhmer,
-                                          english: report.fixedDurationEnglish,
-                                          fontSize: 15,
-                                          color: AppColors.ink,
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          tr.primary(
-                                            'ថតដោយ ក្រុម ${report.crewCode ?? 'B-07'} · ${report.khmerAgency}',
-                                            'Photo by crew ${report.crewCode ?? 'B-07'} · ${report.englishAgency}',
-                                          ),
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.muted,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              _buildReportDescriptionSection(report, tr),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-
-                        // Interactive 5-Emoji Satisfaction Rating (Screen 3.2)
-                        Container(
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: AppColors.border),
-                            boxShadow: AppColors.cardShadow,
-                          ),
-                          child: Column(
-                            children: [
-                              BilingualText(
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: BilingualText(
                                 bilingual: tr,
-                                khmer: 'តើអ្នកពេញចិត្តទេ?',
-                                english: 'Are you happy with the repair?',
-                                fontSize: 15,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                textAlign: TextAlign.center,
+                                khmer: 'បានដោះស្រាយ ✓',
+                                english: 'Problem solved',
+                                fontSize: 19,
                                 isHeader: true,
                               ),
-                              const SizedBox(height: 14),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceEvenly,
-                                children: [
-                                  for (var i = 0; i < emojis.length; i++)
-                                    _EmojiRatingButton(
-                                      emoji: emojis[i],
-                                      ratingValue: i + 1,
-                                      selected: report.citizenRating == i + 1,
-                                      tr: tr,
-                                      onTap: () {
-                                        HapticFeedback.selectionClick();
-                                        repo.rateResolvedReport(
-                                          report.id,
-                                          i + 1,
-                                        );
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            duration: const Duration(
-                                              seconds: 2,
-                                            ),
-                                            content: Text(
-                                              tr.primary(
-                                                'អរគុណសម្រាប់ការវាយតម្លៃ (${i + 1}/5) ${emojis[i]}',
-                                                'Thank you for rating this repair (${i + 1}/5) ${emojis[i]}',
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                ],
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
                               ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-
-                        for (var i = 0; i < report.timeline.length; i++)
-                          _TimelineTile(
-                            entry: report.timeline[i],
-                            tr: tr,
-                            isLast: i == report.timeline.length - 1,
-                            isActiveStage: false,
-                          ),
-                        const SizedBox(height: 14),
-                        _CitizenCommentsCard(
-                          report: report,
-                          tr: tr,
-                          allowAddNote: false,
-                          isOwnReport:
-                              report.createdByCurrentUser ||
-                              (report.isMine && !report.joinedByCurrentUser),
-                          locationService: widget.locationService,
-                          geocodingService: widget.geocodingService,
-                          translationService: widget.translationService,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: OutlinedButton.icon(
-                          key: const Key('resolved-view-map-btn'),
-                          onPressed: () => Navigator.push<void>(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  MapPage(focusedReportId: report.id),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Text(
+                                report.id,
+                                style: AppFonts.displayStyle(
+                                  fontSize: 12.5,
+                                  color: AppColors.ink,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
-                          ),
-                          icon: const Icon(Icons.map_outlined, size: 18),
-                          label: Text(
-                            tr.primary(
-                              'មើលទីតាំងលើផែនទី',
-                              'View location on map',
+                            const SizedBox(width: 8),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppColors.inputBorder),
+                              ),
+                              child: IconButton(
+                                tooltip: tr.primary('ផ្ទុកឡើងវិញ', 'Refresh'),
+                                icon: const Icon(
+                                  Icons.refresh_rounded,
+                                  color: AppColors.teal,
+                                ),
+                                onPressed: () =>
+                                    unawaited(repo.refreshFromBackend()),
+                              ),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: FilledButton.icon(
-                          onPressed: () => _shareResolvedReport(report, tr),
-                          icon: const Icon(Icons.share_outlined, size: 18),
-                          label: Text(
-                            tr.primary('ចែករំលែកដំណឹងល្អ', 'Share good news'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                      Expanded(
+                        child: RefreshIndicator(
+                          onRefresh: repo.refreshFromBackend,
+                          child: SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  flex: 6,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      mediaCompareSection,
+                                      const SizedBox(height: 16),
+                                      crewVerificationCard,
+                                      const SizedBox(height: 16),
+                                      ratingCard,
+                                      const SizedBox(height: 16),
+                                      Row(
+                                        children: [
+                                          Expanded(child: mapButton),
+                                          const SizedBox(width: 12),
+                                          Expanded(child: shareButton),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 24),
+                                Expanded(
+                                  flex: 5,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(16),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius:
+                                              BorderRadius.circular(22),
+                                          border: Border.all(
+                                            color: AppColors.border,
+                                          ),
+                                          boxShadow: AppColors.cardShadow,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              tr.paired(
+                                                'ដំណើរការជួសជុល',
+                                                'Repair timeline',
+                                              ),
+                                              style: const TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.ink,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            for (
+                                              var i = 0;
+                                              i < report.timeline.length;
+                                              i++
+                                            )
+                                              _TimelineTile(
+                                                entry: report.timeline[i],
+                                                tr: tr,
+                                                isLast:
+                                                    i ==
+                                                    report.timeline.length - 1,
+                                                isActiveStage: false,
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+                                      commentsCard,
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
+              );
+            }
+
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+                      child: Row(
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: AppColors.cardShadow,
+                            ),
+                            child: IconButton(
+                              tooltip: tr.primary('ត្រឡប់', 'Back'),
+                              icon: const Icon(Icons.arrow_back),
+                              onPressed: () => Navigator.pop(context),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: BilingualText(
+                              bilingual: tr,
+                              khmer: 'បានដោះស្រាយ ✓',
+                              english: 'Problem solved',
+                              fontSize: 18,
+                            ),
+                          ),
+                          Text(
+                            report.id,
+                            style: AppFonts.displayStyle(
+                              fontSize: 12.5,
+                              color: AppColors.muted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: RefreshIndicator(
+                        onRefresh: repo.refreshFromBackend,
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
+                          children: [
+                            mediaCompareSection,
+                            const SizedBox(height: 16),
+                            crewVerificationCard,
+                            const SizedBox(height: 18),
+                            ratingCard,
+                            const SizedBox(height: 18),
+                            for (var i = 0; i < report.timeline.length; i++)
+                              _TimelineTile(
+                                entry: report.timeline[i],
+                                tr: tr,
+                                isLast: i == report.timeline.length - 1,
+                                isActiveStage: false,
+                              ),
+                            const SizedBox(height: 14),
+                            commentsCard,
+                          ],
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: double.infinity,
+                            height: 48,
+                            child: mapButton,
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 50,
+                            child: shareButton,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -893,424 +1048,351 @@ class _TrackingPageState extends State<TrackingPage> {
     final priority = report.priority;
     final allPhotos = report.allLocalPhotoPaths;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
-                  child: Row(
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
+    final actionRow = Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => MapPage(focusedReportId: report.id),
+              ),
+            ),
+            icon: const Icon(Icons.map_outlined, size: 18),
+            label: Text(tr.primary('មើលលើផែនទី', 'View on map')),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50)),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Builder(
+            builder: (context) {
+              final alreadyContributed = report.isContributedByCurrentUser;
+              final isOwnReport =
+                  report.createdByCurrentUser ||
+                  (report.isMine && !report.joinedByCurrentUser);
+              return FilledButton.icon(
+                key: const Key('tracking-support-btn'),
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
+                onPressed: (alreadyContributed || _isCheckingSupportLocation)
+                    ? null
+                    : () async {
+                        setState(() => _isCheckingSupportLocation = true);
+                        final outcome =
+                            await SupportActionCoordinator.requestSupport(
+                              context: context,
+                              repository: repo,
+                              report: report,
+                              locationService: widget.locationService,
+                              geocodingService: widget.geocodingService,
+                              bilingual: tr,
+                              onLocationResolved: () {
+                                if (mounted) {
+                                  setState(
+                                    () => _isCheckingSupportLocation = false,
+                                  );
+                                }
+                              },
+                            );
+                        if (!mounted) return;
+                        setState(() => _isCheckingSupportLocation = false);
+                        if (!context.mounted) return;
+                        if (outcome.message != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(outcome.message!),
+                              action: outcome.canOpenLocationSettings
+                                  ? SnackBarAction(
+                                      label: tr.primary('បើក GPS', 'Open GPS'),
+                                      onPressed: widget
+                                          .locationService
+                                          .openLocationSettings,
+                                    )
+                                  : null,
+                            ),
+                          );
+                        }
+                      },
+                icon: _isCheckingSupportLocation
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
                           color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: AppColors.cardShadow,
                         ),
-                        child: IconButton(
-                          tooltip: tr.primary('ត្រឡប់', 'Back'),
-                          icon: const Icon(Icons.arrow_back),
-                          onPressed: () => Navigator.pop(context),
-                        ),
+                      )
+                    : Icon(
+                        alreadyContributed
+                            ? Icons.check
+                            : Icons.thumb_up_alt_outlined,
+                        size: 18,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: BilingualText(
-                          bilingual: tr,
-                          khmer: 'តាមដានការជួសជុល',
-                          english: 'Repair tracking',
-                          fontSize: 17,
-                          isHeader: true,
-                        ),
-                      ),
-                      Text(
-                        report.id,
-                        style: AppFonts.displayStyle(
-                          fontSize: 12.5,
-                          color: AppColors.muted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
+                label: Text(
+                  _isCheckingSupportLocation
+                      ? tr.primary('កំពុងផ្ទៀងផ្ទាត់...', 'Verifying...')
+                      : isOwnReport
+                      ? tr.primary('របាយការណ៍របស់អ្នក', 'Your report')
+                      : alreadyContributed
+                      ? tr.primary('បានគាំទ្រ', 'Supported')
+                      : tr.primary('ខ្ញុំក៏រងផលប៉ះពាល់', 'Affects me too'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: repo.refreshFromBackend,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: AppColors.border),
-                            boxShadow: AppColors.cardShadow,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Semantics(
-                                    button: report.hasPhoto,
-                                    excludeSemantics: report.hasPhoto,
-                                    label: report.hasPhoto
-                                        ? tr.primary(
-                                            'មើលរូបភាពពេញអេក្រង់',
-                                            'View full photo',
-                                          )
-                                        : tr.primary(
-                                            'គ្មានរូបភាពភ្ជាប់',
-                                            'No photo attached',
-                                          ),
-                                    child: InkWell(
-                                      onTap: report.hasPhoto
-                                          ? () => PhotoLightboxPage.open(
-                                              context,
-                                              category: report.category,
-                                              bilingual: tr,
-                                              localPhotoPath:
-                                                  report.localPhotoPath,
-                                              assetPath: report.photoAssetPath,
-                                              title: tr.primary(
-                                                report.khmerTitle,
-                                                report.englishTitle,
-                                              ),
-                                              subtitle: report.id,
-                                              heroTag:
-                                                  'report-photo-${report.id}',
-                                            )
-                                          : null,
-                                      borderRadius: BorderRadius.circular(16),
-                                      child: Hero(
-                                        tag: 'report-photo-${report.id}',
-                                        child: ReportPhoto(
-                                          category: report.category,
-                                          localPhotoPath: report.localPhotoPath,
-                                          assetPath: report.photoAssetPath,
-                                          width: 72,
-                                          height: 72,
-                                          borderRadius: 16,
-                                          bilingual: tr,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        BilingualText(
-                                          bilingual: tr,
-                                          khmer: report.khmerTitle,
-                                          english:
-                                              '${report.englishTitle} · ${report.englishLocation.split('·').first.trim()}',
-                                          fontSize: 15,
-                                          maxLines: 1,
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Wrap(
-                                          spacing: 8,
-                                          runSpacing: 6,
-                                          crossAxisAlignment:
-                                              WrapCrossAlignment.center,
-                                          children: [
-                                            PriorityBadge(
-                                              breakdown: priority,
-                                              bilingual: tr,
-                                              showLabelBeside: true,
-                                            ),
-                                            SyncStatusBadge(
-                                              status: report.syncStatus,
-                                              bilingual: tr,
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          children: [
-                                            const Icon(
-                                              Icons.groups_outlined,
-                                              size: 14,
-                                              color: AppColors.teal,
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Flexible(
-                                              child: Text(
-                                                tr.primary(
-                                                  '${report.affectedCitizens} នាក់រងផលប៉ះពាល់',
-                                                  '${report.affectedCitizens} affected citizens',
-                                                ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: AppColors.teal,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            LiveRelativeTimeText(
-                                              timestamp: report.createdAt,
-                                              englishFirst: tr.englishFirst,
-                                              prefix: '· ',
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                color: AppColors.muted,
-                                              ),
-                                            ),
-                                            if (report.isAnonymous) ...[
-                                              const SizedBox(width: 6),
-                                              Icon(
-                                                Icons.visibility_off_outlined,
-                                                size: 13,
-                                                color: AppColors.muted,
-                                                semanticLabel: tr.primary(
-                                                  'របាយការណ៍អនាមិក',
-                                                  'Anonymous report',
-                                                ),
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                        if (report.locationVerificationTier ==
-                                                ReportLocationVerificationTier
-                                                    .photoExifVerified ||
-                                            report.locationVerificationTier ==
-                                                ReportLocationVerificationTier
-                                                    .liveCameraVerified) ...[
-                                          const SizedBox(height: 6),
-                                          Container(
-                                            key: const Key(
-                                              'tracking-photo-verified-badge',
-                                            ),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 3,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.successSoft,
-                                              borderRadius:
-                                                  BorderRadius.circular(999),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const Icon(
-                                                  Icons.verified_rounded,
-                                                  size: 12,
-                                                  color: AppColors.success,
-                                                ),
-                                                const SizedBox(width: 4),
-                                                Flexible(
-                                                  child: Text(
-                                                    tr.primary(
-                                                      'ផ្ទៀងផ្ទាត់ GPS រូបថត',
-                                                      'Photo GPS verified',
-                                                    ),
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: const TextStyle(
-                                                      fontSize: 10.5,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      color: AppColors.tealDark,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+
+    final agencySlaRow = Row(
+      children: [
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.tealSoft,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.account_balance_outlined,
+                  size: 18,
+                  color: AppColors.teal,
+                ),
+                const SizedBox(height: 8),
+                BilingualText(
+                  bilingual: tr,
+                  khmer: report.khmerAgency,
+                  english: report.englishAgency,
+                  fontSize: 12.5,
+                  maxLines: 2,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.saffronSoft,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.schedule_rounded,
+                  size: 18,
+                  color: AppColors.saffronInk,
+                ),
+                const SizedBox(height: 8),
+                BilingualText(
+                  bilingual: tr,
+                  khmer: priority.khmerSla,
+                  english: priority.englishSla,
+                  fontSize: 12.5,
+                  color: AppColors.saffronInk,
+                  maxLines: 2,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final commentsCard = _CitizenCommentsCard(
+      report: report,
+      tr: tr,
+      allowAddNote: true,
+      isOwnReport:
+          report.createdByCurrentUser ||
+          (report.isMine && !report.joinedByCurrentUser),
+      locationService: widget.locationService,
+      geocodingService: widget.geocodingService,
+      translationService: widget.translationService,
+    );
+
+    final priorityCard = _PriorityBreakdownCard(
+      report: report,
+      priority: priority,
+      tr: tr,
+    );
+
+    final incidentTopColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppColors.border),
+            boxShadow: AppColors.cardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Semantics(
+                    button: report.hasPhoto,
+                    excludeSemantics: report.hasPhoto,
+                    label: report.hasPhoto
+                        ? tr.primary('មើលរូបភាពពេញអេក្រង់', 'View full photo')
+                        : tr.primary('គ្មានរូបភាពភ្ជាប់', 'No photo attached'),
+                    child: InkWell(
+                      onTap: report.hasPhoto
+                          ? () => PhotoLightboxPage.open(
+                              context,
+                              category: report.category,
+                              bilingual: tr,
+                              localPhotoPath: report.localPhotoPath,
+                              assetPath: report.photoAssetPath,
+                              title: tr.primary(
+                                report.khmerTitle,
+                                report.englishTitle,
                               ),
-                              _buildReportDescriptionSection(report, tr),
-                            ],
-                          ),
+                              subtitle: report.id,
+                              heroTag: 'report-photo-${report.id}',
+                            )
+                          : null,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Hero(
+                        tag: 'report-photo-${report.id}',
+                        child: ReportPhoto(
+                          category: report.category,
+                          localPhotoPath: report.localPhotoPath,
+                          assetPath: report.photoAssetPath,
+                          width: 72,
+                          height: 72,
+                          borderRadius: 16,
+                          bilingual: tr,
                         ),
-                        if (report.syncStatus == SyncStatus.rejectedByAi) ...[
-                          const SizedBox(height: 12),
-                          _buildRejectedByAiCard(report, repo, tr),
-                        ],
-                        if (!report.createdByCurrentUser &&
-                            report.canUndoSupport) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        BilingualText(
+                          bilingual: tr,
+                          khmer: report.khmerTitle,
+                          english:
+                              '${report.englishTitle} · ${report.englishLocation.split('·').first.trim()}',
+                          fontSize: 15,
+                          maxLines: 1,
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            PriorityBadge(
+                              breakdown: priority,
+                              bilingual: tr,
+                              showLabelBeside: true,
                             ),
-                            decoration: BoxDecoration(
-                              color: AppColors.mutedSurface,
-                              borderRadius: BorderRadius.circular(16),
+                            SyncStatusBadge(
+                              status: report.syncStatus,
+                              bilingual: tr,
                             ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.handshake_outlined,
-                                  size: 17,
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.groups_outlined,
+                              size: 14,
+                              color: AppColors.teal,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                tr.primary(
+                                  '${report.affectedCitizens} នាក់រងផលប៉ះពាល់',
+                                  '${report.affectedCitizens} affected citizens',
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.teal,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        tr.primary(
-                                          'អ្នកបានចូលរួមគាំទ្ររបាយការណ៍សហគមន៍នេះ',
-                                          'You joined this community incident',
-                                        ),
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.ink,
-                                        ),
-                                      ),
-                                      if (report.userSupportTier != null) ...[
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          () {
-                                            final tier =
-                                                report.userSupportTier!;
-                                            final label = tier
-                                                .formatTransparentTag(
-                                                  englishFirst: repo
-                                                      .settings
-                                                      .englishFirst,
-                                                  areaKhmer: report
-                                                      .userSupportAreaKhmer,
-                                                  areaEnglish: report
-                                                      .userSupportAreaEnglish,
-                                                );
-                                            final dist = report
-                                                .userSupportDistanceMeters;
-                                            if (dist == null) return label;
-                                            final fmt =
-                                                SupportEligibilityService.formatDistance(
-                                                  dist,
-                                                  englishFirst: repo
-                                                      .settings
-                                                      .englishFirst,
-                                                );
-                                            return '$label · $fmt';
-                                          }(),
-                                          key: const Key('support-tier-badge'),
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color:
-                                                report.userSupportTier!.isRemote
-                                                ? AppColors.saffronInk
-                                                : AppColors.teal,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                TextButton(
-                                  key: const Key('undo-support-btn'),
-                                  onPressed: () => _undoSupport(report, tr),
-                                  child: Text(
-                                    tr.primary('ដកការគាំទ្រ', 'Undo'),
-                                    style: const TextStyle(
-                                      color: AppColors.danger,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        if (allPhotos.length > 1) ...[
-                          const SizedBox(height: 12),
-                          Text(
-                            tr.paired(
-                              'រូបភាពដែលបានភ្ជាប់ (${allPhotos.length})',
-                              'Attached photos (${allPhotos.length})',
-                            ),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          SizedBox(
-                            height: 76,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: allPhotos.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(width: 8),
-                              itemBuilder: (context, index) => Semantics(
-                                button: true,
-                                excludeSemantics: true,
-                                label: tr.primary(
-                                  'មើលរូបភាព ${index + 1} ពេញអេក្រង់',
-                                  'View photo ${index + 1} full screen',
-                                ),
-                                child: InkWell(
-                                  onTap: () => PhotoLightboxPage.open(
-                                    context,
-                                    category: report.category,
-                                    bilingual: tr,
-                                    localPhotoPath: allPhotos[index],
-                                    title:
-                                        '${tr.primary(report.khmerTitle, report.englishTitle)} (${index + 1}/${allPhotos.length})',
-                                    subtitle: report.id,
-                                  ),
-                                  borderRadius: BorderRadius.circular(14),
-                                  child: ReportPhoto(
-                                    category: report.category,
-                                    localPhotoPath: allPhotos[index],
-                                    width: 76,
-                                    height: 76,
-                                    borderRadius: 14,
-                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
-                        if (report.voiceTranscript != null) ...[
-                          const SizedBox(height: 12),
+                            const SizedBox(width: 6),
+                            LiveRelativeTimeText(
+                              timestamp: report.createdAt,
+                              englishFirst: tr.englishFirst,
+                              prefix: '· ',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                            if (report.isAnonymous) ...[
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.visibility_off_outlined,
+                                size: 13,
+                                color: AppColors.muted,
+                                semanticLabel: tr.primary(
+                                  'របាយការណ៍អនាមិក',
+                                  'Anonymous report',
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        if (report.locationVerificationTier ==
+                                ReportLocationVerificationTier
+                                    .photoExifVerified ||
+                            report.locationVerificationTier ==
+                                ReportLocationVerificationTier
+                                    .liveCameraVerified) ...[
+                          const SizedBox(height: 6),
                           Container(
-                            padding: const EdgeInsets.all(12),
+                            key: const Key('tracking-photo-verified-badge'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
-                              color: AppColors.tealSoft,
-                              borderRadius: BorderRadius.circular(16),
+                              color: AppColors.successSoft,
+                              borderRadius: BorderRadius.circular(999),
                             ),
                             child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 const Icon(
-                                  Icons.graphic_eq_rounded,
-                                  color: AppColors.teal,
-                                  size: 18,
+                                  Icons.verified_rounded,
+                                  size: 12,
+                                  color: AppColors.success,
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
+                                const SizedBox(width: 4),
+                                Flexible(
                                   child: Text(
-                                    '"${report.voiceTranscript}"',
+                                    tr.primary(
+                                      'ផ្ទៀងផ្ទាត់ GPS រូបថត',
+                                      'Photo GPS verified',
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontSize: 12,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
                                       color: AppColors.tealDark,
                                     ),
                                   ),
@@ -1319,389 +1401,561 @@ class _TrackingPageState extends State<TrackingPage> {
                             ),
                           ),
                         ],
-                        if (report.createdByCurrentUser &&
-                            report.status == ReportStatus.submitted) ...[
-                          const SizedBox(height: 12),
-                          LiveWithdrawalCountdown(
-                            report: report,
-                            builder: (context, canWithdraw, remaining) {
-                              if (canWithdraw) {
-                                final clock =
-                                    RelativeTimeFormatter.formatCountdown(
-                                      remaining,
-                                    );
-                                return Container(
-                                  key: const Key('withdrawal-grace-card'),
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: AppColors.danger.withValues(
-                                        alpha: 0.35,
-                                      ),
-                                    ),
-                                    boxShadow: AppColors.cardShadow,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.timer_outlined,
-                                            size: 18,
-                                            color: AppColors.danger,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              tr.primary(
-                                                'អាចកែប្រែ ឬលុបរបាយការណ៍បានក្នុង $clock',
-                                                'Editable & removable for $clock',
-                                              ),
-                                              style: const TextStyle(
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: AppColors.ink,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 10),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: OutlinedButton.icon(
-                                              key: const Key(
-                                                'quick-edit-report-btn',
-                                              ),
-                                              onPressed: () =>
-                                                  _openQuickEditSheet(
-                                                    report,
-                                                    tr,
-                                                  ),
-                                              icon: const Icon(
-                                                Icons.edit_outlined,
-                                                size: 16,
-                                              ),
-                                              label: Text(
-                                                tr.primary(
-                                                  'កែប្រែ',
-                                                  'Quick edit',
-                                                ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: OutlinedButton.icon(
-                                              key: const Key(
-                                                'withdraw-report-btn',
-                                              ),
-                                              onPressed: () =>
-                                                  _confirmWithdrawReport(
-                                                    report,
-                                                    tr,
-                                                  ),
-                                              style: OutlinedButton.styleFrom(
-                                                foregroundColor:
-                                                    AppColors.danger,
-                                                side: BorderSide(
-                                                  color: AppColors.danger
-                                                      .withValues(alpha: 0.55),
-                                                ),
-                                              ),
-                                              icon: const Icon(
-                                                Icons.delete_outline_rounded,
-                                                size: 16,
-                                              ),
-                                              label: Text(
-                                                tr.primary('លុបចេញ', 'Remove'),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }
-                              return Container(
-                                key: const Key('withdrawal-locked-banner'),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.mutedSurface,
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.lock_clock_outlined,
-                                      size: 16,
-                                      color: AppColors.muted,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        tr.primary(
-                                          'ផុតរយៈពេល ១៥ នាទី — របាយការណ៍ត្រូវបានចាក់សោសម្រាប់អាជ្ញាធរផ្ទៀងផ្ទាត់',
-                                          '15-min edit/remove window closed — locked for agency review',
-                                        ),
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          color: AppColors.muted,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                        const SizedBox(height: 14),
-
-                        for (var i = 0; i < report.timeline.length; i++)
-                          _TimelineTile(
-                            entry: report.timeline[i],
-                            tr: tr,
-                            isLast: i == report.timeline.length - 1,
-                            isActiveStage:
-                                report.timeline[i].stage == report.status &&
-                                report.status == ReportStatus.crewDispatched,
-                          ),
-                        const SizedBox(height: 14),
-
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: AppColors.tealSoft,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Icon(
-                                      Icons.account_balance_outlined,
-                                      size: 18,
-                                      color: AppColors.teal,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    BilingualText(
-                                      bilingual: tr,
-                                      khmer: report.khmerAgency,
-                                      english: report.englishAgency,
-                                      fontSize: 12.5,
-                                      maxLines: 2,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: AppColors.saffronSoft,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Icon(
-                                      Icons.schedule_rounded,
-                                      size: 18,
-                                      color: AppColors.saffronInk,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    BilingualText(
-                                      bilingual: tr,
-                                      khmer: priority.khmerSla,
-                                      english: priority.englishSla,
-                                      fontSize: 12.5,
-                                      color: AppColors.saffronInk,
-                                      maxLines: 2,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-
-                        _CitizenCommentsCard(
-                          report: report,
-                          tr: tr,
-                          allowAddNote: true,
-                          isOwnReport:
-                              report.createdByCurrentUser ||
-                              (report.isMine && !report.joinedByCurrentUser),
-                          locationService: widget.locationService,
-                          geocodingService: widget.geocodingService,
-                          translationService: widget.translationService,
-                        ),
-                        const SizedBox(height: 14),
-
-                        _PriorityBreakdownCard(
-                          report: report,
-                          priority: priority,
-                          tr: tr,
-                        ),
                       ],
                     ),
                   ),
+                ],
+              ),
+              _buildReportDescriptionSection(report, tr),
+            ],
+          ),
+        ),
+        if (report.syncStatus == SyncStatus.rejectedByAi) ...[
+          const SizedBox(height: 12),
+          _buildRejectedByAiCard(report, repo, tr),
+        ],
+        if (!report.createdByCurrentUser && report.canUndoSupport) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.mutedSurface,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.handshake_outlined,
+                  size: 17,
+                  color: AppColors.teal,
                 ),
-
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
-                  child: Row(
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => Navigator.push<void>(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  MapPage(focusedReportId: report.id),
-                            ),
-                          ),
-                          icon: const Icon(Icons.map_outlined, size: 18),
-                          label: Text(tr.primary('មើលលើផែនទី', 'View on map')),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 50),
-                          ),
+                      Text(
+                        tr.primary(
+                          'អ្នកបានចូលរួមគាំទ្ររបាយការណ៍សហគមន៍នេះ',
+                          'You joined this community incident',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Builder(
-                          builder: (context) {
-                            final alreadyContributed =
-                                report.isContributedByCurrentUser;
-                            final isOwnReport =
-                                report.createdByCurrentUser ||
-                                (report.isMine && !report.joinedByCurrentUser);
-                            return FilledButton.icon(
-                              key: const Key('tracking-support-btn'),
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(0, 50),
-                              ),
-                              onPressed:
-                                  (alreadyContributed ||
-                                      _isCheckingSupportLocation)
-                                  ? null
-                                  : () async {
-                                      setState(
-                                        () => _isCheckingSupportLocation = true,
-                                      );
-                                      final outcome =
-                                          await SupportActionCoordinator.requestSupport(
-                                            context: context,
-                                            repository: repo,
-                                            report: report,
-                                            locationService:
-                                                widget.locationService,
-                                            geocodingService:
-                                                widget.geocodingService,
-                                            bilingual: tr,
-                                            onLocationResolved: () {
-                                              if (mounted) {
-                                                setState(
-                                                  () =>
-                                                      _isCheckingSupportLocation =
-                                                          false,
-                                                );
-                                              }
-                                            },
-                                          );
-                                      if (!mounted) return;
-                                      setState(
-                                        () =>
-                                            _isCheckingSupportLocation = false,
-                                      );
-                                      if (!context.mounted) return;
-                                      if (outcome.message != null) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(outcome.message!),
-                                            action:
-                                                outcome.canOpenLocationSettings
-                                                ? SnackBarAction(
-                                                    label: tr.primary(
-                                                      'បើក GPS',
-                                                      'Open GPS',
-                                                    ),
-                                                    onPressed: widget
-                                                        .locationService
-                                                        .openLocationSettings,
-                                                  )
-                                                : null,
-                                          ),
-                                        );
-                                      }
-                                    },
-                              icon: _isCheckingSupportLocation
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : Icon(
-                                      alreadyContributed
-                                          ? Icons.check
-                                          : Icons.thumb_up_alt_outlined,
-                                      size: 18,
-                                    ),
-                              label: Text(
-                                _isCheckingSupportLocation
-                                    ? tr.primary(
-                                        'កំពុងផ្ទៀងផ្ទាត់...',
-                                        'Verifying...',
-                                      )
-                                    : isOwnReport
-                                    ? tr.primary(
-                                        'របាយការណ៍របស់អ្នក',
-                                        'Your report',
-                                      )
-                                    : alreadyContributed
-                                    ? tr.primary('បានគាំទ្រ', 'Supported')
-                                    : tr.primary(
-                                        'ខ្ញុំក៏រងផលប៉ះពាល់',
-                                        'Affects me too',
-                                      ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                      if (report.userSupportTier != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          () {
+                            final tier = report.userSupportTier!;
+                            final label = tier.formatTransparentTag(
+                              englishFirst: repo.settings.englishFirst,
+                              areaKhmer: report.userSupportAreaKhmer,
+                              areaEnglish: report.userSupportAreaEnglish,
                             );
-                          },
+                            final dist = report.userSupportDistanceMeters;
+                            if (dist == null) return label;
+                            final fmt = SupportEligibilityService.formatDistance(
+                              dist,
+                              englishFirst: repo.settings.englishFirst,
+                            );
+                            return '$label · $fmt';
+                          }(),
+                          key: const Key('support-tier-badge'),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: report.userSupportTier!.isRemote
+                                ? AppColors.saffronInk
+                                : AppColors.teal,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
+                  ),
+                ),
+                TextButton(
+                  key: const Key('undo-support-btn'),
+                  onPressed: () => _undoSupport(report, tr),
+                  child: Text(
+                    tr.primary('ដកការគាំទ្រ', 'Undo'),
+                    style: const TextStyle(
+                      color: AppColors.danger,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
+        ],
+        if (allPhotos.length > 1) ...[
+          const SizedBox(height: 12),
+          Text(
+            tr.paired(
+              'រូបភាពដែលបានភ្ជាប់ (${allPhotos.length})',
+              'Attached photos (${allPhotos.length})',
+            ),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppColors.muted,
+            ),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 76,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: allPhotos.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, index) => Semantics(
+                button: true,
+                excludeSemantics: true,
+                label: tr.primary(
+                  'មើលរូបភាព ${index + 1} ពេញអេក្រង់',
+                  'View photo ${index + 1} full screen',
+                ),
+                child: InkWell(
+                  onTap: () => PhotoLightboxPage.open(
+                    context,
+                    category: report.category,
+                    bilingual: tr,
+                    localPhotoPath: allPhotos[index],
+                    title:
+                        '${tr.primary(report.khmerTitle, report.englishTitle)} (${index + 1}/${allPhotos.length})',
+                    subtitle: report.id,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  child: ReportPhoto(
+                    category: report.category,
+                    localPhotoPath: allPhotos[index],
+                    width: 76,
+                    height: 76,
+                    borderRadius: 14,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+        if (report.voiceTranscript != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.tealSoft,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.graphic_eq_rounded,
+                  color: AppColors.teal,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '"${report.voiceTranscript}"',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.tealDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (report.createdByCurrentUser &&
+            report.status == ReportStatus.submitted) ...[
+          const SizedBox(height: 12),
+          LiveWithdrawalCountdown(
+            report: report,
+            builder: (context, canWithdraw, remaining) {
+              if (canWithdraw) {
+                final clock = RelativeTimeFormatter.formatCountdown(remaining);
+                return Container(
+                  key: const Key('withdrawal-grace-card'),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppColors.danger.withValues(alpha: 0.35),
+                    ),
+                    boxShadow: AppColors.cardShadow,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.timer_outlined,
+                            size: 18,
+                            color: AppColors.danger,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              tr.primary(
+                                'អាចកែប្រែ ឬលុបរបាយការណ៍បានក្នុង $clock',
+                                'Editable & removable for $clock',
+                              ),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              key: const Key('quick-edit-report-btn'),
+                              onPressed: () =>
+                                  _openQuickEditSheet(report, tr),
+                              icon: const Icon(Icons.edit_outlined, size: 16),
+                              label: Text(
+                                tr.primary('កែប្រែ', 'Quick edit'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              key: const Key('withdraw-report-btn'),
+                              onPressed: () =>
+                                  _confirmWithdrawReport(report, tr),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.danger,
+                                side: BorderSide(
+                                  color: AppColors.danger.withValues(
+                                    alpha: 0.55,
+                                  ),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 16,
+                              ),
+                              label: Text(
+                                tr.primary('លុបចេញ', 'Remove'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }
+              return Container(
+                key: const Key('withdrawal-locked-banner'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.mutedSurface,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.lock_clock_outlined,
+                      size: 16,
+                      color: AppColors.muted,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        tr.primary(
+                          'ផុតរយៈពេល ១៥ នាទី — របាយការណ៍ត្រូវបានចាក់សោសម្រាប់អាជ្ញាធរផ្ទៀងផ្ទាត់',
+                          '15-min edit/remove window closed — locked for agency review',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ],
+    );
+
+    return Scaffold(
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isDesktop = constraints.maxWidth >= kDesktopWebBreakpoint;
+            if (isDesktop) {
+              return Center(
+                child: ConstrainedBox(
+                  key: const Key('tracking-desktop-split'),
+                  constraints: const BoxConstraints(maxWidth: 1180),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
+                        child: Row(
+                          children: [
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppColors.inputBorder),
+                                boxShadow: AppColors.cardShadow,
+                              ),
+                              child: IconButton(
+                                tooltip: tr.primary('ត្រឡប់', 'Back'),
+                                icon: const Icon(Icons.arrow_back),
+                                onPressed: () => Navigator.pop(context),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: BilingualText(
+                                bilingual: tr,
+                                khmer: 'តាមដានការជួសជុល',
+                                english: 'Repair tracking',
+                                fontSize: 19,
+                                isHeader: true,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Text(
+                                report.id,
+                                style: AppFonts.displayStyle(
+                                  fontSize: 12.5,
+                                  color: AppColors.ink,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppColors.inputBorder),
+                              ),
+                              child: IconButton(
+                                tooltip: tr.primary('ផ្ទុកឡើងវិញ', 'Refresh'),
+                                icon: const Icon(
+                                  Icons.refresh_rounded,
+                                  color: AppColors.teal,
+                                ),
+                                onPressed: () =>
+                                    unawaited(repo.refreshFromBackend()),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: RefreshIndicator(
+                          onRefresh: repo.refreshFromBackend,
+                          child: SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  flex: 6,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      incidentTopColumn,
+                                      const SizedBox(height: 14),
+                                      agencySlaRow,
+                                      const SizedBox(height: 14),
+                                      actionRow,
+                                      const SizedBox(height: 14),
+                                      priorityCard,
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 24),
+                                Expanded(
+                                  flex: 5,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(16),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius:
+                                              BorderRadius.circular(22),
+                                          border: Border.all(
+                                            color: AppColors.border,
+                                          ),
+                                          boxShadow: AppColors.cardShadow,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              tr.paired(
+                                                'ដំណើរការជួសជុល',
+                                                'Repair timeline',
+                                              ),
+                                              style: const TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.ink,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            for (
+                                              var i = 0;
+                                              i < report.timeline.length;
+                                              i++
+                                            )
+                                              _TimelineTile(
+                                                entry: report.timeline[i],
+                                                tr: tr,
+                                                isLast:
+                                                    i ==
+                                                    report.timeline.length - 1,
+                                                isActiveStage:
+                                                    report.timeline[i].stage ==
+                                                        report.status &&
+                                                    report.status ==
+                                                        ReportStatus
+                                                            .crewDispatched,
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+                                      commentsCard,
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+                      child: Row(
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: AppColors.cardShadow,
+                            ),
+                            child: IconButton(
+                              tooltip: tr.primary('ត្រឡប់', 'Back'),
+                              icon: const Icon(Icons.arrow_back),
+                              onPressed: () => Navigator.pop(context),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: BilingualText(
+                              bilingual: tr,
+                              khmer: 'តាមដានការជួសជុល',
+                              english: 'Repair tracking',
+                              fontSize: 17,
+                              isHeader: true,
+                            ),
+                          ),
+                          Text(
+                            report.id,
+                            style: AppFonts.displayStyle(
+                              fontSize: 12.5,
+                              color: AppColors.muted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: RefreshIndicator(
+                        onRefresh: repo.refreshFromBackend,
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
+                          children: [
+                            incidentTopColumn,
+                            const SizedBox(height: 14),
+                            for (var i = 0; i < report.timeline.length; i++)
+                              _TimelineTile(
+                                entry: report.timeline[i],
+                                tr: tr,
+                                isLast: i == report.timeline.length - 1,
+                                isActiveStage:
+                                    report.timeline[i].stage == report.status &&
+                                    report.status ==
+                                        ReportStatus.crewDispatched,
+                              ),
+                            const SizedBox(height: 14),
+                            agencySlaRow,
+                            const SizedBox(height: 14),
+                            commentsCard,
+                            const SizedBox(height: 14),
+                            priorityCard,
+                          ],
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+                      child: actionRow,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

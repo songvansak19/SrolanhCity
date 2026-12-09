@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../theme.dart';
+
 final Map<String, Uint8List> _decodedDataUriCache = <String, Uint8List>{};
 
 Uint8List? _decodeDataUri(String path) {
@@ -49,6 +51,28 @@ Widget buildLocalImageWidget({
       width: width,
       height: height,
       fit: fit,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded) return child;
+        final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+        return Stack(
+          fit: StackFit.passthrough,
+          children: [
+            Container(
+              width: width,
+              height: height,
+              color: AppColors.mutedSurface,
+            ),
+            AnimatedOpacity(
+              opacity: frame == null ? 0 : 1,
+              duration: reduce
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              child: child,
+            ),
+          ],
+        );
+      },
       errorBuilder: errorBuilder,
     );
   }

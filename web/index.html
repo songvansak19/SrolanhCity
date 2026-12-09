@@ -39,8 +39,114 @@
 
   <title>SrolanhCity — ស្រឡាញ់ទីក្រុង</title>
   <link rel="manifest" href="manifest.json?v=2">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #FAF8F3;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Khmer", sans-serif;
+    }
+    #srolanh-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(0, 102, 87, 0.09), transparent 46%),
+        radial-gradient(circle at 84% 22%, rgba(243, 178, 41, 0.11), transparent 42%),
+        #FAF8F3;
+      transition: opacity 0.3s ease;
+    }
+    #srolanh-splash.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .sc-splash-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      max-width: 360px;
+    }
+    .sc-splash-logo {
+      width: 76px;
+      height: 76px;
+      border-radius: 20px;
+      box-shadow: 0 10px 28px rgba(0, 102, 87, 0.14);
+      margin-bottom: 18px;
+      background: #FFFFFF;
+    }
+    .sc-splash-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      color: #042126;
+      letter-spacing: -0.01em;
+    }
+    .sc-splash-subtitle {
+      margin: 6px 0 20px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #596D71;
+      line-height: 1.5;
+    }
+    .sc-splash-track {
+      width: 180px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(0, 102, 87, 0.14);
+      overflow: hidden;
+    }
+    .sc-splash-bar {
+      width: 44%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #006657, #F3B229);
+      animation: sc-slide 1.25s ease-in-out infinite;
+    }
+    @keyframes sc-slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(250%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #srolanh-splash { transition: none; }
+      .sc-splash-bar {
+        width: 100%;
+        animation: none;
+      }
+    }
+  </style>
 </head>
 <body>
+  <div id="srolanh-splash" role="status" aria-live="polite">
+    <div class="sc-splash-card">
+      <img class="sc-splash-logo" src="icons/apple-touch-icon.png?v=2" width="76" height="76" alt="SrolanhCity" />
+      <h1 class="sc-splash-title">ស្រឡាញ់ទីក្រុង · SrolanhCity</h1>
+      <p class="sc-splash-subtitle">កំពុងផ្ទុកប្រព័ន្ធរាយការណ៍ពលរដ្ឋ...<br />Loading civic dashboard...</p>
+      <div class="sc-splash-track"><div class="sc-splash-bar"></div></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var dismissed = false;
+      function dismissSplash() {
+        if (dismissed) return;
+        dismissed = true;
+        var el = document.getElementById('srolanh-splash');
+        if (!el) return;
+        el.classList.add('is-hidden');
+        window.setTimeout(function () {
+          if (el && el.parentNode) el.parentNode.removeChild(el);
+        }, 320);
+      }
+      window.addEventListener('flutter-first-frame', dismissSplash, { once: true });
+      window.setTimeout(dismissSplash, 10000);
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
